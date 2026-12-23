@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found | APEX/GARAGE</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0A0A0C">
+  <script>
+    // GitHub Pages показывает эту страницу на адресе любой глубины. База нужна,
+    // чтобы относительные ссылки вели в корень сайта: /apex-garage/ или /
+    (function () {
+      var project = '/apex-garage/';
+      var base = document.createElement('base');
+      base.href = location.pathname.indexOf(project) === 0 ? project : '/';
+      document.head.appendChild(base);
+    })();
+  </script>
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <style>
+    @font-face { font-family: "Archivo"; src: url("assets/fonts/archivo-latin.woff2") format("woff2"); font-weight: 700 800; font-stretch: 100% 125%; font-display: swap; }
+    @font-face { font-family: "Inter Tight"; src: url("assets/fonts/inter-tight-latin.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { display: grid; align-content: center; min-height: 100vh; min-height: 100svh; margin: 0; padding: 32px clamp(20px, 5.5vw, 80px); background: #0A0A0C; color: #EDEFF3; font: 400 18px/1.6 "Inter Tight", "Segoe UI", sans-serif; }
+    h1 { max-width: 14ch; margin: 0; font: 800 clamp(40px, 9vw, 96px)/1 "Archivo", "Arial Black", sans-serif; font-stretch: 122%; letter-spacing: -0.02em; text-wrap: balance; }
+    p { max-width: 44ch; margin: 24px 0 32px; color: #C3C8D2; text-wrap: balance; }
+    a { justify-self: start; display: inline-flex; align-items: center; min-height: 48px; padding: 0 28px; border-radius: 999px; background: #FF5A1F; color: #0A0A0C; font-weight: 600; text-decoration: none; transition: background-color 200ms; }
+    a:focus-visible { outline: 2px solid #EDEFF3; outline-offset: 4px; }
+    @media (hover: hover) and (pointer: fine) { a:hover { background: #FF7A48; } }
+  </style>
+</head>
+<body>
+  <h1>Off the track</h1>
+  <p>There is no page at this address. The car and the configurator are on the home page.</p>
+  <a href="./">Back to the home page</a>
+</body>
+</html>

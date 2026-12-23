@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>APEX/GARAGE Concept 2028</title>
+  <meta name="description" content="A fictional open-wheel race car for 2028. See how it was built, repaint it, set the wings and share your setup.">
+  <meta name="theme-color" content="#0A0A0C">
+  <meta property="og:url" content="https://<username>.github.io/apex-garage/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="APEX/GARAGE Concept 2028">
+  <meta property="og:description" content="A fictional race car you can turn, repaint and tune.">
+  <meta property="og:image" content="https://<username>.github.io/apex-garage/assets/img/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Black and orange open-wheel race car in a dark studio">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="preload" as="font" href="assets/fonts/archivo-latin.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="assets/fonts/inter-tight-latin.woff2" type="font/woff2" crossorigin>
+  <style>
+    /* Критические стили: токены, шрифты, шапка и первый экран. Остальное в styles.css */
+    @font-face { font-family: "Archivo"; src: url("assets/fonts/archivo-latin.woff2") format("woff2"); font-weight: 700 800; font-stretch: 100% 125%; font-display: swap; }
+    @font-face { font-family: "Inter Tight"; src: url("assets/fonts/inter-tight-latin.woff2") format("woff2"); font-weight: 400 600; font-display: swap; unicode-range: U+0-3FF, U+2000-2115, U+2117-FFFF; }
+    @font-face { font-family: "Inter Tight"; src: url("assets/fonts/inter-tight-cyrillic.woff2") format("woff2"); font-weight: 400 600; font-display: swap; unicode-range: U+400-4FF, U+2116; }
+    /* В Archivo нет кириллицы: русские заголовки набирает жирный Inter Tight */
+    @font-face { font-family: "Heading Cyrillic"; src: url("assets/fonts/inter-tight-cyrillic.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+400-4FF, U+2116; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+0-3FF, U+2000-2115, U+2117-FFFF; }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/jetbrains-mono-cyrillic.woff2") format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+400-4FF, U+2116; }
+
+    :root {
+      --bg: #0A0A0C;
+      --bg-2: #101014;
+      --line: rgba(255, 255, 255, 0.08);
+      --text: #EDEFF3;
+      --soft: #C3C8D2;
+      --muted: #8C94A4;
+      --accent: #FF5A1F;
+      --accent-hover: #FF7443;
+      --ice: #7FD6FF;
+      --error: #FF9B80;
+      --control: #6B7382; /* границы полей: контраст с фоном не ниже 3:1 */
+      --display: "Archivo", "Heading Cyrillic", "Arial Black", sans-serif;
+      --body: "Inter Tight", "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", Consolas, monospace;
+      --container: 1280px;
+      --gutter: 40px;
+      --gap: 24px;
+      --space: 180px;
+      --header: 76px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @media (max-width: 899px) {
+      :root { --gutter: 20px; --gap: 16px; --space: 96px; --header: 64px; }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    html.is-locked { overflow: hidden; }
+    body { margin: 0; overflow-x: clip; background: var(--bg); color: var(--text); font: 400 clamp(16px, 0.35vw + 14.7px, 18px)/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+    h1, h2, h3, p, ul, ol, dl, dd, figure, blockquote, fieldset { margin: 0; padding: 0; }
+    ul, ol { list-style: none; }
+    fieldset { min-width: 0; border: 0; }
+    img, video, canvas, svg { display: block; max-width: 100%; }
+    img { height: auto; }
+    a { color: inherit; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--ice); outline-offset: 4px; }
+    h1, h2 { font-family: var(--display); font-weight: 800; font-stretch: 122%; letter-spacing: -0.02em; line-height: 1.04; text-wrap: balance; }
+    h2 { font-size: clamp(32px, 4.4vw, 64px); }
+    h3 { font-family: var(--display); font-weight: 700; font-stretch: 108%; letter-spacing: -0.02em; line-height: 1.15; }
+    .container { width: 100%; max-width: calc(var(--container) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+
+    /* Маска для появления слов; запас снизу нужен выносным элементам букв */
+    .word { display: inline-block; overflow: hidden; padding-block: 0.12em; margin-block: -0.12em; vertical-align: top; }
+    .word > span { display: inline-block; }
+    .skip-link { position: fixed; top: 12px; left: 12px; z-index: 60; padding: 12px 20px; border-radius: 999px; background: var(--text); color: var(--bg); transform: translateY(-80px); }
+    .skip-link:focus { transform: none; }
+
+    .button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 12px 28px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--bg); font-weight: 600; line-height: 1.2; text-decoration: none; transition: background-color 200ms, border-color 200ms, color 200ms; }
+
+    .header { position: fixed; inset: 0 0 auto; z-index: 40; border-bottom: 1px solid transparent; transition: background-color 300ms, border-color 300ms; }
+    .header.is-scrolled { border-color: var(--line); background: rgba(10, 10, 12, 0.72); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+    .header__inner { display: flex; align-items: center; justify-content: space-between; min-height: var(--header); }
+    .brand { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 12px; min-height: 44px; font: 800 17px/1 var(--display); font-stretch: 118%; letter-spacing: -0.02em; text-decoration: none; }
+    .header__nav { display: flex; gap: 32px; }
+    .header__nav a { padding-block: 12px; font-size: 16px; font-weight: 500; text-decoration: none; transition: color 200ms; }
+    .header__toggle { display: none; }
+    @media (max-width: 899px) {
+      .header__toggle { position: relative; z-index: 1; display: grid; place-content: center; gap: 8px; width: 48px; height: 48px; margin-right: -12px; padding: 0; border: 0; background: none; }
+      .header__toggle span { width: 24px; height: 2px; background: currentColor; transition: transform 300ms var(--ease); }
+      .is-open .header__toggle span:first-child { transform: translateY(5px) rotate(45deg); }
+      .is-open .header__toggle span:last-child { transform: translateY(-5px) rotate(-45deg); }
+      .header__nav { position: absolute; inset: 0 0 auto; flex-direction: column; justify-content: center; gap: 4px; height: 100vh; height: 100dvh; padding: var(--header) var(--gutter) 24px; overflow-y: auto; background: var(--bg); opacity: 0; visibility: hidden; transition: opacity 250ms, visibility 250ms; }
+      .is-open .header__nav { opacity: 1; visibility: visible; }
+      .header__nav a { padding-block: 10px; font: 800 clamp(30px, 9vw, 48px)/1.15 var(--display); font-stretch: 118%; letter-spacing: -0.02em; }
+    }
+    @media (max-width: 899px) and (max-height: 480px) {
+      .header__nav { justify-content: flex-start; }
+      .header__nav a { font-size: 24px; }
+    }
+
+    .hero { position: relative; display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; padding-top: var(--header); overflow: hidden; }
+    .hero__media { position: absolute; inset: 0; }
+    .hero__media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 10, 12, 0.78) 0, rgba(10, 10, 12, 0.6) 64px, rgba(10, 10, 12, 0) 150px), linear-gradient(90deg, rgba(10, 10, 12, 0.82) 0%, rgba(10, 10, 12, 0.45) 38%, rgba(10, 10, 12, 0) 66%), linear-gradient(0deg, var(--bg) 0%, rgba(10, 10, 12, 0) 26%); }
+    .hero__poster, .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; }
+    .hero__video { opacity: 0; transition: opacity 600ms; }
+    .hero__video.is-playing { opacity: 1; }
+    .hero__content { position: relative; flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding-top: clamp(28px, 9vh, 104px); }
+    .hero__title { font-size: clamp(40px, 14vw, 96px); font-stretch: 125%; line-height: 0.96; }
+    /* Телефон боком: кнопка остаётся на первом экране */
+    @media (max-height: 500px) and (orientation: landscape) { .hero__title { font-size: 56px; } }
+    .hero__lead { max-width: 40ch; text-wrap: balance; margin-block: 24px 32px; font-size: clamp(17px, 1.5vw, 21px); }
+    .hero__foot { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 28px; }
+    .hero__scroll { display: inline-flex; align-items: center; gap: 14px; min-height: 44px; font-size: 16px; text-decoration: none; }
+    .hero__scroll::before { content: ""; width: 1px; height: 40px; background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 0 / 1px 50%, var(--control); }
+    .hero__toggle { min-height: 44px; padding: 8px 20px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: rgba(10, 10, 12, 0.6); font-size: 15px; }
+    @media (max-width: 899px) {
+      .hero__media::after { background: linear-gradient(180deg, rgba(10, 10, 12, 0.86) 0%, rgba(10, 10, 12, 0.55) 40%, rgba(10, 10, 12, 0) 64%), linear-gradient(0deg, var(--bg) 0%, rgba(10, 10, 12, 0) 26%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .hero__video { display: none; }
+    }
+  </style>
+  <!-- Стили ниже первого экрана не задерживают его показ -->
+  <link rel="preload" as="style" href="styles.css?v=1" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="styles.css?v=1"></noscript>
+  <script src="vendor/gsap/gsap.min.js" defer></script>
+  <script src="vendor/gsap/ScrollTrigger.min.js" defer></script>
+  <script type="module" src="app.js?v=1"></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="header" data-header>
+    <div class="container header__inner">
+      <a class="brand" href="#top" aria-label="APEX/GARAGE, back to top">
+        <img src="assets/img/logo.webp" alt="" width="32" height="32">
+        <span>APEX/GARAGE</span>
+      </a>
+      <button class="header__toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu" data-menu-button><span></span><span></span></button>
+      <nav class="header__nav" id="menu" aria-label="Main" data-menu>
+        <a href="#story">Story</a>
+        <a href="#configurator">Configurator</a>
+        <a href="#numbers">Numbers</a>
+        <a href="#gallery">Gallery</a>
+        <a href="#team">Team</a>
+        <a href="#partners">Partners</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 1. Первый экран -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero__media" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 899px) and (orientation: portrait)" type="image/avif" srcset="assets/img/hero-poster-mobile.avif" width="810" height="1080">
+          <source media="(max-width: 899px) and (orientation: portrait)" type="image/webp" srcset="assets/img/hero-poster-mobile.webp" width="810" height="1080">
+          <source type="image/avif" srcset="assets/img/hero-poster-1280.avif 1280w, assets/img/hero-poster.avif 1920w" sizes="max(100vw, 178vh)">
+          <img class="hero__poster" src="assets/img/hero-poster.webp" srcset="assets/img/hero-poster-1280.webp 1280w, assets/img/hero-poster.webp 1920w" sizes="max(100vw, 178vh)" alt="" width="1920" height="1080" fetchpriority="high">
+        </picture>
+        <video class="hero__video" muted loop playsinline preload="metadata" width="1920" height="1080" data-hero-video data-desktop="assets/video/hero.mp4?v=2" data-mobile="assets/video/hero-mobile.mp4?v=1"></video>
+      </div>
+      <div class="container hero__content">
+        <h1 class="hero__title" id="hero-title" data-words>APEX/GARAGE</h1>
+        <p class="hero__lead">A fictional race car you can turn, repaint and tune.</p>
+        <a class="button" href="#configurator">Open configurator</a>
+      </div>
+      <div class="container hero__foot">
+        <a class="hero__scroll" href="#manifesto">Scroll</a>
+        <button class="hero__toggle" type="button" data-hero-toggle hidden>Pause video</button>
+      </div>
+    </section>
+
+    <!-- 2. Манифест -->
+    <section class="manifesto" id="manifesto" aria-label="Manifesto">
+      <div class="container">
+        <p class="manifesto__text" data-manifesto>We drew a car that answers every question about grip, speed and nerve. Nothing on it is there for show. Here is how it was built.</p>
+      </div>
+    </section>
+
+    <!-- 3 и 4. История и конфигуратор делят одну закреплённую сцену с болидом -->
+    <div class="journey" data-journey>
+      <div class="journey__stage" data-stage>
+        <div class="viewer" data-viewer>
+          <canvas class="viewer__canvas" tabindex="-1" role="img" aria-label="3D model of the APEX/GARAGE concept car" data-canvas></canvas>
+          <div class="callouts" aria-hidden="true" data-callouts></div>
+          <p class="viewer__status" role="status" data-viewer-status></p>
+        </div>
+      </div>
+
+      <div class="journey__content">
+        <section class="story" id="story" aria-label="How the car was built">
+          <article class="chapter" data-chapter="chassis">
+            <div class="container chapter__inner">
+              <div class="chapter__text">
+                <p class="chapter__number">01</p>
+                <h2 data-words>Chassis</h2>
+                <p>One carbon shell carries the driver, the nose and every suspension arm. It narrows ahead of the cockpit, so the air reaches the sidepods clean.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="assets/img/render_chassis-480.avif 480w, assets/img/render_chassis-800.avif 800w, assets/img/render_chassis-1200.avif 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 55vw">
+                <img class="chapter__image" src="assets/img/render_chassis-800.webp" srcset="assets/img/render_chassis-480.webp 480w, assets/img/render_chassis-800.webp 800w, assets/img/render_chassis-1200.webp 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 55vw" alt="Nose and carbon monocoque of the concept car seen from the front left" width="1200" height="900" loading="lazy">
+              </picture>
+            </div>
+          </article>
+          <article class="chapter chapter--right" data-chapter="aero">
+            <div class="container chapter__inner">
+              <div class="chapter__text">
+                <p class="chapter__number">02</p>
+                <h2 data-words>Aero</h2>
+                <p>The rear wing hangs from a single swan-neck mount and turns as one piece. Below it, the diffuser pulls the floor towards the road.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="assets/img/render_aero-480.avif 480w, assets/img/render_aero-800.avif 800w, assets/img/render_aero-1200.avif 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 55vw">
+                <img class="chapter__image" src="assets/img/render_aero-800.webp" srcset="assets/img/render_aero-480.webp 480w, assets/img/render_aero-800.webp 800w, assets/img/render_aero-1200.webp 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 55vw" alt="Rear wing, twin exhausts and diffuser of the concept car" width="1200" height="900" loading="lazy">
+              </picture>
+            </div>
+          </article>
+          <article class="chapter" data-chapter="power">
+            <div class="container chapter__inner">
+              <div class="chapter__text">
+                <p class="chapter__number">03</p>
+                <h2 data-words>Power</h2>
+                <p>The hybrid unit pairs a turbocharged V6 with an electric motor on the rear axle. The sidepods feed both with cool air.</p>
+              </div>
+              <picture>
+                <source type="image/avif" srcset="assets/img/render_power-480.avif 480w, assets/img/render_power-800.avif 800w, assets/img/render_power-1200.avif 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 55vw">
+                <img class="chapter__image" src="assets/img/render_power-800.webp" srcset="assets/img/render_power-480.webp 480w, assets/img/render_power-800.webp 800w, assets/img/render_power-1200.webp 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 55vw" alt="Sidepod and wheels of the concept car seen from the left" width="1200" height="900" loading="lazy">
+              </picture>
+            </div>
+          </article>
+        </section>
+
+        <section class="config" id="configurator" aria-labelledby="config-title">
+          <div class="container config__inner">
+            <div class="config__head">
+              <h2 id="config-title" data-words>Set it up</h2>
+              <p>Drag the car sideways to turn it.</p>
+            </div>
+
+            <!-- На мобильных сюда переезжает 3D-сцена -->
+            <div class="config__stage" data-config-stage></div>
+
+            <div class="readouts">
+              <div class="readout">
+                <p class="readout__label">Downforce (concept)</p>
+                <p class="readout__value"><span data-downforce>1,674</span> <small>kg</small></p>
+              </div>
+              <div class="readout">
+                <p class="readout__label">Straight-line estimate (concept)</p>
+                <p class="readout__value"><span data-speed>337</span> <small>km/h</small></p>
+              </div>
+              <p class="readouts__note">Concept values. Not telemetry.</p>
+              <p class="visually-hidden" role="status" data-readout-status></p>
+            </div>
+
+            <form class="panel" data-panel>
+              <fieldset class="liveries">
+                <legend>Livery</legend>
+                <div class="liveries__row">
+                <label class="livery">
+                  <input type="radio" name="livery" value="orange" checked aria-label="Signal Orange livery">
+                  <img src="assets/img/render_livery_orange.webp" alt="" width="480" height="300" loading="lazy">
+                  <span class="livery__name">Signal Orange</span>
+                  <span class="livery__line">The launch colours</span>
+                </label>
+                <label class="livery">
+                  <input type="radio" name="livery" value="ice" aria-label="Ice Blue livery">
+                  <img src="assets/img/render_livery_ice.webp" alt="" width="480" height="300" loading="lazy">
+                  <span class="livery__name">Ice Blue</span>
+                  <span class="livery__line">White base, cold edge</span>
+                </label>
+                <label class="livery">
+                  <input type="radio" name="livery" value="gold" aria-label="Gold livery">
+                  <img src="assets/img/render_livery_gold.webp" alt="" width="480" height="300" loading="lazy">
+                  <span class="livery__name">Gold</span>
+                  <span class="livery__line">Made for night races</span>
+                </label>
+                </div>
+              </fieldset>
+
+              <div class="slider">
+                <div class="slider__head">
+                  <label for="rear-wing">Rear wing</label>
+                  <output for="rear-wing" data-rear-value>12°</output>
+                </div>
+                <input id="rear-wing" type="range" min="0" max="35" step="1" value="12" aria-label="Rear wing angle in degrees" data-rear>
+                <div class="slider__scale" aria-hidden="true" data-scale="0,35"></div>
+              </div>
+
+              <div class="slider">
+                <div class="slider__head">
+                  <label for="front-wing">Front wing</label>
+                  <output for="front-wing" data-front-value>0°</output>
+                </div>
+                <input id="front-wing" type="range" min="-5" max="5" step="0.5" value="0" aria-label="Front wing angle in degrees" data-front>
+                <div class="slider__scale" aria-hidden="true" data-scale="-5,5"></div>
+              </div>
+
+              <div class="panel__actions">
+                <button class="button" type="button" data-copy>Copy setup link</button>
+                <p class="panel__status" role="status" data-copy-status></p>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 5. Цифры -->
+    <section class="section numbers" id="numbers" aria-labelledby="numbers-title">
+      <div class="container">
+        <h2 class="section__title" id="numbers-title" data-words>The numbers we drew it to</h2>
+        <ul class="numbers__grid">
+          <li>
+            <h3>Power</h3>
+            <p class="numbers__value"><span data-count="760">760</span> <small>kW</small></p>
+            <p>V6 and electric motor working together.</p>
+          </li>
+          <li>
+            <h3>Downforce</h3>
+            <p class="numbers__value"><span data-count="2047">2,047</span> <small>kg</small></p>
+            <p>At 250 km/h with both wings at their steepest.</p>
+          </li>
+          <li>
+            <h3>Mass</h3>
+            <p class="numbers__value"><span data-count="742">742</span> <small>kg</small></p>
+            <p>With a driver on board, before fuel.</p>
+          </li>
+          <li>
+            <h3>Wheelbase</h3>
+            <p class="numbers__value"><span data-count="3.6" data-decimals="1">3.6</span> <small>m</small></p>
+            <p>On a car 5.6 m from nose to tail.</p>
+          </li>
+          <li>
+            <h3>Rear tyre width</h3>
+            <p class="numbers__value"><span data-count="420">420</span> <small>mm</small></p>
+            <p>The front tyres are 360 mm wide.</p>
+          </li>
+          <li>
+            <h3>Rear wing angle</h3>
+            <p class="numbers__value"><span data-count="35">35</span><small class="degree">°</small></p>
+            <p>Full travel of the wing, set by one hinge.</p>
+          </li>
+        </ul>
+        <p class="note">Every value is invented for this concept.</p>
+      </div>
+    </section>
+
+    <!-- 6. Галерея -->
+    <section class="section gallery" id="gallery" aria-labelledby="gallery-title">
+      <div class="container">
+        <h2 class="section__title" id="gallery-title" data-words>In the studio</h2>
+        <ul class="gallery__grid" data-gallery>
+          <li class="gallery__large">
+            <button class="shot" type="button" aria-haspopup="dialog">
+              <picture>
+                <source type="image/avif" srcset="assets/img/render_front-480.avif 480w, assets/img/render_front-800.avif 800w, assets/img/render_front-1200.avif 1200w, assets/img/render_front-1600.avif 1600w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1360px) 64vw, 845px">
+                <img src="assets/img/render_front-800.webp" srcset="assets/img/render_front-480.webp 480w, assets/img/render_front-800.webp 800w, assets/img/render_front-1200.webp 1200w, assets/img/render_front-1600.webp 1600w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1360px) 64vw, 845px" alt="Low front view of the black and orange concept car on a dark glossy floor" width="1600" height="1200" loading="lazy">
+              </picture>
+              <span class="shot__caption">Front wing, three elements</span>
+            </button>
+          </li>
+          <li>
+            <button class="shot" type="button" aria-haspopup="dialog">
+              <picture>
+                <source type="image/avif" srcset="assets/img/render_rear-480.avif 480w, assets/img/render_rear-800.avif 800w, assets/img/render_rear-1200.avif 1200w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1360px) 31vw, 411px">
+                <img src="assets/img/render_rear-800.webp" srcset="assets/img/render_rear-480.webp 480w, assets/img/render_rear-800.webp 800w, assets/img/render_rear-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1360px) 31vw, 411px" alt="Rear view with the wing, twin exhausts and diffuser" width="1200" height="900" loading="lazy">
+              </picture>
+              <span class="shot__caption">Rear wing and diffuser</span>
+            </button>
+          </li>
+          <li>
+            <button class="shot" type="button" aria-haspopup="dialog">
+              <picture>
+                <source type="image/avif" srcset="assets/img/render_cockpit-480.avif 480w, assets/img/render_cockpit-800.avif 800w, assets/img/render_cockpit-1200.avif 1200w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1360px) 31vw, 411px">
+                <img src="assets/img/render_cockpit-800.webp" srcset="assets/img/render_cockpit-480.webp 480w, assets/img/render_cockpit-800.webp 800w, assets/img/render_cockpit-1200.webp 1200w" sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1360px) 31vw, 411px" alt="Cockpit under the halo with orange seat belts" width="1200" height="900" loading="lazy">
+              </picture>
+              <span class="shot__caption">Cockpit under the halo</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 7. Команда -->
+    <section class="section team" id="team" aria-labelledby="team-title">
+      <div class="container">
+        <h2 class="section__title" id="team-title" data-words>Three roles, one car</h2>
+        <ol class="team__grid">
+          <li>
+            <span class="team__number">1</span>
+            <h3>Team Principal</h3>
+            <blockquote>“I say no far more often than yes. The car is what's left.”</blockquote>
+          </li>
+          <li>
+            <span class="team__number">2</span>
+            <h3>Lead Aerodynamicist</h3>
+            <blockquote>“I draw the air first. The bodywork goes where the air lets me put it.”</blockquote>
+          </li>
+          <li>
+            <span class="team__number">3</span>
+            <h3>Race Engineer</h3>
+            <blockquote>“The driver tells me how it feels. I turn that into half a degree of wing.”</blockquote>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 8. Партнёры -->
+    <section class="section partners" id="partners" aria-labelledby="partners-title">
+      <div class="container partners__grid">
+        <div class="partners__intro">
+          <h2 class="section__title" id="partners-title" data-words>Partner with the grid</h2>
+          <ul class="tiers">
+            <li class="tier">
+              <h3>Pit Wall</h3>
+              <ul>
+                <li>Name on the partner page</li>
+                <li>Studio renders for your channels</li>
+                <li>Season report</li>
+              </ul>
+              <button class="button button--quiet" type="button" data-package="Pit Wall">Choose Pit Wall</button>
+            </li>
+            <li class="tier">
+              <h3>Podium</h3>
+              <ul>
+                <li>Everything in Pit Wall</li>
+                <li>Placement on the sidepods</li>
+                <li>Two garage days for guests</li>
+              </ul>
+              <button class="button button--quiet" type="button" data-package="Podium">Choose Podium</button>
+            </li>
+            <li class="tier">
+              <h3>Champion</h3>
+              <ul>
+                <li>Everything in Podium</li>
+                <li>A livery in your colours</li>
+                <li>Placement on the rear wing</li>
+              </ul>
+              <button class="button button--quiet" type="button" data-package="Champion">Choose Champion</button>
+            </li>
+          </ul>
+          <dl class="reach">
+            <div><dt>People reached per season</dt><dd>48M</dd></div>
+            <div><dt>Audience across our channels</dt><dd>6.2M</dd></div>
+            <div><dt>Average engagement rate</dt><dd>7.4%</dd></div>
+          </dl>
+          <p class="note">Illustrative figures</p>
+        </div>
+
+        <form class="form" action="mailto:partners@apexgarage.example" method="post" enctype="text/plain" data-form>
+          <div class="field">
+            <label for="name">Name</label>
+            <input id="name" name="name" type="text" autocomplete="name" required aria-describedby="name-error">
+            <p class="field__error" id="name-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="company">Company</label>
+            <input id="company" name="company" type="text" autocomplete="organization" required aria-describedby="company-error">
+            <p class="field__error" id="company-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-error">
+            <p class="field__error" id="email-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="package">Package</label>
+            <select id="package" name="package" required aria-describedby="package-error">
+              <option value="">Select a package</option>
+              <option>Pit Wall</option>
+              <option>Podium</option>
+              <option>Champion</option>
+            </select>
+            <p class="field__error" id="package-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="message">Message</label>
+            <textarea id="message" name="message" rows="4" required aria-describedby="message-error"></textarea>
+            <p class="field__error" id="message-error" hidden></p>
+          </div>
+          <button class="button" type="submit">Send request</button>
+          <p class="form__status" role="status" data-form-status></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- 9. Футер -->
+  <footer class="footer">
+    <div class="container">
+      <p class="footer__logo"><span>APEX/GARAGE</span></p>
+      <div class="footer__row">
+        <nav aria-label="Footer">
+          <a href="#story">Story</a>
+          <a href="#configurator">Configurator</a>
+          <a href="#numbers">Numbers</a>
+          <a href="#gallery">Gallery</a>
+          <a href="#team">Team</a>
+          <a href="#partners">Partners</a>
+        </nav>
+        <p class="footer__legal">© 2028 APEX/GARAGE Racing. A fictional team and a fictional car.</p>
+      </div>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" aria-label="Gallery image" data-lightbox>
+    <figure>
+      <picture>
+        <source type="image/avif" sizes="100vw" data-lightbox-source>
+        <img alt="" sizes="100vw" width="1600" height="1200" draggable="false" data-lightbox-image>
+      </picture>
+      <figcaption><span data-lightbox-caption></span><span data-lightbox-count></span></figcaption>
+    </figure>
+    <button class="lightbox__button lightbox__button--close" type="button" aria-label="Close" data-lightbox-close>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+    </button>
+    <button class="lightbox__button lightbox__button--prev" type="button" aria-label="Previous image" data-lightbox-prev>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg>
+    </button>
+    <button class="lightbox__button lightbox__button--next" type="button" aria-label="Next image" data-lightbox-next>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg>
+    </button>
+  </dialog>
+</body>
+</html>
