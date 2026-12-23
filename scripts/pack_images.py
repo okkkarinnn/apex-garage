@@ -2,8 +2,8 @@
 
     python scripts/pack_images.py <папка с PNG>
 
-Нужен Pillow с поддержкой AVIF. В той же папке ищет poster.png, первый кадр видео:
-из него получаются широкий и вертикальный постеры первого экрана.
+Нужен Pillow с поддержкой AVIF. В той же папке ищет poster.png и poster_mobile.png:
+первые кадры широкого и вертикального роликов первого экрана.
 """
 import sys
 from pathlib import Path
@@ -16,8 +16,6 @@ TEXTURES = ROOT / "assets" / "textures"
 WEBP, AVIF = 80, 58
 RENDERS = {"front": (480, 800, 1200, 1600), "rear": (480, 800, 1200), "cockpit": (480, 800, 1200),
            "chassis": (480, 800, 1200), "aero": (480, 800, 1200), "power": (480, 800, 1200)}
-# Вертикальный кадр вырезан там же, где и hero-mobile.mp4
-MOBILE_CROP = (688, 0, 688 + 810, 1080)
 
 
 def resized(image, width):
@@ -54,7 +52,7 @@ def main():
     poster = source("poster")
     save(poster, "hero-poster")
     save(resized(poster, 1280), "hero-poster-1280")
-    save(poster.crop(MOBILE_CROP), "hero-poster-mobile")
+    save(source("poster_mobile"), "hero-poster-mobile")
 
     for path in sorted([*IMAGES.glob("*"), *TEXTURES.glob("*.webp")]):
         print(f"{path.stat().st_size / 1024:7.1f} KB  {path.relative_to(ROOT).as_posix()}")

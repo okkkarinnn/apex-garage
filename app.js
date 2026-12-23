@@ -9,7 +9,8 @@ const wideScreen = window.matchMedia('(min-width: 900px)');
 const touchScreen = window.matchMedia('(pointer: coarse)');
 // Без GSAP страница остаётся полностью рабочей, только без анимаций
 const canAnimate = () => Boolean(gsap && ScrollTrigger) && !reducedMotion.matches;
-const isSticky = () => canAnimate() && wideScreen.matches;
+// Закреплённая сцена работает на любой ширине, без неё остаётся только режим без анимаций
+const isSticky = canAnimate;
 
 if (gsap && ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 
@@ -69,24 +70,39 @@ function initHeader() {
 // ---------------------------------------------------------------------------
 
 function initHeroVideo() {
-  const video = find('[data-hero-video]');
+  const videos = { tall: find('[data-hero-video="tall"]'), wide: find('[data-hero-video="wide"]') };
   const toggle = find('[data-hero-toggle]');
   if (reducedMotion.matches || navigator.connection?.saveData) return;
 
+  // Тот же запрос стоит в стилях первого экрана: видно один ролик, и загружается только он
+  const upright = window.matchMedia('(max-width: 899px) and (orientation: portrait)');
+  let video = null;
+  let onScreen = true;
   let pausedByUser = false;
+  const play = () => {
+    if (onScreen && !pausedByUser) video?.play().catch(() => { /* Автозапуск запрещён: остаётся постер */ });
+  };
+  const choose = () => {
+    video?.pause();
+    video = upright.matches ? videos.tall : videos.wide;
+    if (!video.src) {
+      video.src = video.dataset.src;
+      const chosen = video;
+      chosen.addEventListener('playing', () => {
+        chosen.classList.add('is-playing');
+        toggle.hidden = false;
+      }, { once: true });
+    }
+    play();
+  };
   const start = () => {
-    // Вертикальному экрану достаётся вертикальный ролик: он легче и не теряет резкость
-    const upright = window.matchMedia('(max-width: 899px) and (orientation: portrait)').matches;
-    video.src = upright ? video.dataset.mobile : video.dataset.desktop;
-    video.addEventListener('playing', () => {
-      video.classList.add('is-playing');
-      toggle.hidden = false;
-    }, { once: true });
-    video.play().catch(() => { /* Автозапуск запрещён: остаётся постер */ });
+    choose();
+    upright.addEventListener('change', choose);
     new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) video.pause();
-      else if (!pausedByUser) video.play().catch(() => {});
-    }).observe(video);
+      onScreen = entry.isIntersecting;
+      if (onScreen) play();
+      else video.pause();
+    }).observe(find('.hero__media'));
   };
   if (document.readyState === 'complete') start();
   else window.addEventListener('load', start, { once: true });
@@ -94,7 +110,7 @@ function initHeroVideo() {
   toggle.addEventListener('click', () => {
     pausedByUser = !video.paused;
     if (pausedByUser) video.pause();
-    else video.play();
+    else play();
     toggle.textContent = pausedByUser ? 'Play video' : 'Pause video';
   });
 }
@@ -296,12 +312,25 @@ const POSES = {
 };
 const CHAPTERS = ['chassis', 'aero', 'power'];
 
+// Телефон: полный оборот за время истории. Начало и конец совпадают с позой конфигуратора.
+// Камера подходит ближе, когда машина видна спереди или сзади, и отходит для вида сбоку
+function turnPose(progress, landscape) {
+  const az = 224 + 360 * progress;
+  const angle = az * Math.PI / 180;
+  const span = 5.6 * Math.abs(Math.sin(angle)) + 2 * Math.abs(Math.cos(angle));
+  const dist = 4.1 + 0.8 * span;
+  // Ближний к камере конец машины кажется длиннее, сдвиг возвращает её в центр
+  const center = -0.035 * Math.sin(angle);
+  return { az, el: 13, dist: landscape ? dist * 1.3 : dist, tx: 0, ty: 0.4, tz: 0, shift: center + (landscape ? 0.19 : 0) };
+}
+
 function initJourney(panel) {
   const journey = find('[data-journey]');
   const holder = find('[data-viewer]');
   const canvas = find('[data-canvas]');
   const stage = find('[data-stage]');
   const compactStage = find('[data-config-stage]');
+  const story = find('#story');
   const config = find('#configurator');
   const status = find('[data-viewer-status]');
   let viewer = null;
@@ -316,6 +345,7 @@ function initJourney(panel) {
     document.documentElement.classList.toggle('is-sticky', sticky);
     const parent = sticky ? stage : compactStage;
     if (holder.parentElement !== parent) parent.append(holder);
+    placed = false;
     viewer?.moved();
     direct();
   };
@@ -352,57 +382,112 @@ function initJourney(panel) {
   function direct() {
     context?.revert();
     context = null;
-    if (!viewer) return;
-    if (!isSticky() || failed) {
-      Object.assign(viewer.pose, POSES.compact);
+    const pinned = isSticky() && !failed;
+    // Тексты на телефоне сменяются и до загрузки модели
+    if (!viewer) {
+      if (pinned && !wideScreen.matches) context = gsap.context(directCompact);
+      return;
+    }
+    if (!pinned) {
+      Object.assign(viewer.pose, POSES.compact, { rise: 0 });
       viewer.setChapter('');
       setDrag(true);
       viewer.snap();
       return;
     }
-    setDrag(false);
-    Object.assign(viewer.pose, POSES.intro);
-    context = gsap.context(() => {
-      // Единица времени равна 1vh прокрутки: каждая глава высотой 200vh.
-      // Сглаживает движение сама сцена (FOLLOW в viewer.js), поэтому scrub без задержки
-      const timeline = gsap.timeline({
-        defaults: { duration: 100, ease: 'power2.inOut' },
-        onUpdate: viewer.invalidate,
-        scrollTrigger: { trigger: journey, start: 'top bottom', endTrigger: config, end: 'top top', scrub: true },
-      });
-      CHAPTERS.forEach((name, index) => {
-        const at = index * 200;
-        timeline.to(viewer.pose, POSES[name], at);
-        // Пока читают главу, камера едва заметно плывёт
-        timeline.to(viewer.pose, { az: POSES[name].az + 6, ease: 'none' }, at + 100);
-      });
-      timeline.to(viewer.pose, POSES.config, 600);
-
-      let current = '';
-      findAll('[data-chapter]').forEach((chapter) => {
-        ScrollTrigger.create({
-          trigger: chapter,
-          start: 'top 12%',
-          end: 'bottom 88%',
-          onToggle: ({ isActive }) => {
-            const name = chapter.dataset.chapter;
-            if (isActive) current = name;
-            else if (current === name) current = '';
-            viewer.setChapter(current);
-          },
-        });
-      });
-      ScrollTrigger.create({
-        trigger: config,
-        start: 'top 25%',
-        end: 'bottom 40%',
-        onToggle: ({ isActive }) => setDrag(isActive),
-      });
-    });
+    context = gsap.context(wideScreen.matches ? directWide : directCompact);
     ScrollTrigger.refresh();
     // Первая поза ставится сразу, иначе машина приехала бы издалека
     if (!placed) viewer.snap();
     placed = true;
+  }
+
+  // Телефон: угол машины привязан к прокрутке истории
+  function directCompact() {
+    const landscape = window.matchMedia('(orientation: landscape)');
+    const chapters = findAll('[data-chapter]');
+    const head = find('.config__head');
+    const pose = viewer?.pose ?? { rise: 0 };
+    const state = { progress: 0, config: false };
+    const update = () => {
+      Object.assign(pose, turnPose(state.progress, landscape.matches));
+      if (state.config && landscape.matches) pose.shift -= 0.19;
+      const active = state.config ? -1 : Math.min(2, Math.floor(state.progress * 3));
+      chapters.forEach((chapter, index) => chapter.classList.toggle('is-active', index === active));
+      head.classList.toggle('is-active', state.config);
+      viewer?.invalidate();
+    };
+    viewer?.setChapter('');
+    setDrag(true);
+    ScrollTrigger.create({
+      trigger: story,
+      start: 'top top',
+      end: 'bottom bottom',
+      onUpdate: ({ progress }) => { state.progress = progress; update(); },
+      onRefresh: ({ progress }) => { state.progress = progress; update(); },
+    });
+    ScrollTrigger.create({
+      trigger: config,
+      start: 'top 42%',
+      endTrigger: journey,
+      end: 'bottom top',
+      onToggle: ({ isActive, progress }) => { state.config = isActive || progress === 1; update(); },
+    });
+    // Настройки закрывают сцену снизу, машина поднимается в середину свободной части:
+    // между шапкой и показателями, которые к этому моменту дошли до 26% экрана
+    const rise = () => {
+      if (landscape.matches) return 0;
+      const middle = (find('[data-header]').offsetHeight + stage.offsetHeight / 0.7 * 0.26) / 2;
+      return 0.5 - middle / stage.offsetHeight;
+    };
+    gsap.fromTo(pose, { rise: 0 }, {
+      rise,
+      ease: 'none',
+      onUpdate: () => viewer?.invalidate(),
+      scrollTrigger: { trigger: '.readouts', start: 'top 70%', end: 'top 26%', scrub: true, invalidateOnRefresh: true },
+    });
+    update();
+  }
+
+  // Широкий экран: у каждой главы своя поза и подписи к деталям
+  function directWide() {
+    setDrag(false);
+    Object.assign(viewer.pose, POSES.intro, { rise: 0 });
+    // Единица времени равна 1vh прокрутки: каждая глава высотой 200vh.
+    // Сглаживает движение сама сцена (FOLLOW в viewer.js), поэтому scrub без задержки
+    const timeline = gsap.timeline({
+      defaults: { duration: 100, ease: 'power2.inOut' },
+      onUpdate: viewer.invalidate,
+      scrollTrigger: { trigger: journey, start: 'top bottom', endTrigger: config, end: 'top top', scrub: true },
+    });
+    CHAPTERS.forEach((name, index) => {
+      const at = index * 200;
+      timeline.to(viewer.pose, POSES[name], at);
+      // Пока читают главу, камера едва заметно плывёт
+      timeline.to(viewer.pose, { az: POSES[name].az + 6, ease: 'none' }, at + 100);
+    });
+    timeline.to(viewer.pose, POSES.config, 600);
+
+    let current = '';
+    findAll('[data-chapter]').forEach((chapter) => {
+      ScrollTrigger.create({
+        trigger: chapter,
+        start: 'top 12%',
+        end: 'bottom 88%',
+        onToggle: ({ isActive }) => {
+          const name = chapter.dataset.chapter;
+          if (isActive) current = name;
+          else if (current === name) current = '';
+          viewer.setChapter(current);
+        },
+      });
+    });
+    ScrollTrigger.create({
+      trigger: config,
+      start: 'top 25%',
+      end: 'bottom 40%',
+      onToggle: ({ isActive }) => setDrag(isActive),
+    });
   }
 
   // Мышь и палец обрабатывает OrbitControls, стрелки добавлены для клавиатуры
@@ -416,7 +501,7 @@ function initJourney(panel) {
   const load = async () => {
     status.textContent = 'Loading the car';
     try {
-      const { createViewer } = await import('./viewer.js?v=1');
+      const { createViewer } = await import('./viewer.js?v=2');
       viewer = await createViewer({
         canvas,
         callouts: find('[data-callouts]'),

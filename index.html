@@ -6,11 +6,11 @@
   <title>APEX/GARAGE Concept 2028</title>
   <meta name="description" content="A fictional open-wheel race car for 2028. See how it was built, repaint it, set the wings and share your setup.">
   <meta name="theme-color" content="#0A0A0C">
-  <meta property="og:url" content="https://<username>.github.io/apex-garage/">
+  <meta property="og:url" content="https://okkkarinnn.github.io/apex-garage/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="APEX/GARAGE Concept 2028">
   <meta property="og:description" content="A fictional race car you can turn, repaint and tune.">
-  <meta property="og:image" content="https://<username>.github.io/apex-garage/assets/img/og.jpg">
+  <meta property="og:image" content="https://okkkarinnn.github.io/apex-garage/assets/img/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Black and orange open-wheel race car in a dark studio">
@@ -107,6 +107,13 @@
     .hero__poster, .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; }
     .hero__video { opacity: 0; transition: opacity 600ms; }
     .hero__video.is-playing { opacity: 1; }
+    .hero__video--tall { display: none; }
+    /* Вертикальный экран: кадр 9:16 во всю ширину, по бокам ничего не обрезано. Болид в нижней трети */
+    @media (max-width: 899px) and (orientation: portrait) {
+      .hero__video--wide { display: none; }
+      .hero__video--tall { display: block; }
+      .hero__poster, .hero__video--tall { inset: 60% auto auto 0; height: auto; aspect-ratio: 9 / 16; object-fit: fill; transform: translateY(-60%); -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent); }
+    }
     .hero__content { position: relative; flex: 1; display: flex; flex-direction: column; align-items: flex-start; padding-top: clamp(28px, 9vh, 104px); }
     .hero__title { font-size: clamp(40px, 14vw, 96px); font-stretch: 125%; line-height: 0.96; }
     /* Телефон боком: кнопка остаётся на первом экране */
@@ -125,11 +132,11 @@
     }
   </style>
   <!-- Стили ниже первого экрана не задерживают его показ -->
-  <link rel="preload" as="style" href="styles.css?v=1" onload="this.onload=null;this.rel='stylesheet'">
-  <noscript><link rel="stylesheet" href="styles.css?v=1"></noscript>
+  <link rel="preload" as="style" href="styles.css?v=2" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="styles.css?v=2"></noscript>
   <script src="vendor/gsap/gsap.min.js" defer></script>
   <script src="vendor/gsap/ScrollTrigger.min.js" defer></script>
-  <script type="module" src="app.js?v=1"></script>
+  <script type="module" src="app.js?v=2"></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -157,12 +164,13 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero__media" aria-hidden="true">
         <picture>
-          <source media="(max-width: 899px) and (orientation: portrait)" type="image/avif" srcset="assets/img/hero-poster-mobile.avif" width="810" height="1080">
-          <source media="(max-width: 899px) and (orientation: portrait)" type="image/webp" srcset="assets/img/hero-poster-mobile.webp" width="810" height="1080">
+          <source media="(max-width: 899px) and (orientation: portrait)" type="image/avif" srcset="assets/img/hero-poster-mobile.avif?v=2" width="1080" height="1920">
+          <source media="(max-width: 899px) and (orientation: portrait)" type="image/webp" srcset="assets/img/hero-poster-mobile.webp?v=2" width="1080" height="1920">
           <source type="image/avif" srcset="assets/img/hero-poster-1280.avif 1280w, assets/img/hero-poster.avif 1920w" sizes="max(100vw, 178vh)">
           <img class="hero__poster" src="assets/img/hero-poster.webp" srcset="assets/img/hero-poster-1280.webp 1280w, assets/img/hero-poster.webp 1920w" sizes="max(100vw, 178vh)" alt="" width="1920" height="1080" fetchpriority="high">
         </picture>
-        <video class="hero__video" muted loop playsinline preload="metadata" width="1920" height="1080" data-hero-video data-desktop="assets/video/hero.mp4?v=2" data-mobile="assets/video/hero-mobile.mp4?v=1"></video>
+        <video class="hero__video hero__video--wide" muted loop playsinline preload="metadata" width="1920" height="1080" data-hero-video="wide" data-src="assets/video/hero.mp4?v=2"></video>
+        <video class="hero__video hero__video--tall" muted loop playsinline preload="metadata" width="1080" height="1920" data-hero-video="tall" data-src="assets/video/hero-mobile.mp4?v=2"></video>
       </div>
       <div class="container hero__content">
         <h1 class="hero__title" id="hero-title" data-words>APEX/GARAGE</h1>

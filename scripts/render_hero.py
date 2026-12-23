@@ -3,7 +3,8 @@
 
 Все кадры:         blender -b -P scripts/render_hero.py -- --frames <папка>
 Один кадр:         blender -b -P scripts/render_hero.py -- --frames <папка> --only 40
-Сборка роликов:    bash scripts/encode_video.sh <папка>
+Вертикальный кадр: blender -b -P scripts/render_hero.py -- --frames <папка 2> --vertical
+Сборка роликов:    bash scripts/encode_video.sh <папка> <папка 2>
 
 Машина стоит на месте, а трасса едет ей навстречу. Окружение повторяется каждые
 PERIOD метров, поэтому последний кадр переходит в первый без стыка.
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CAR = ROOT / "assets" / "models" / "concept.glb"
 
 WIDTH, HEIGHT = 1920, 1080
+VERTICAL = 1080, 1920       # отдельный кадр для телефона, машина целиком
 FPS = 24
 FRAMES = 144                 # 6 секунд
 PERIOD = 40.0                # путь за цикл, м
@@ -40,8 +42,9 @@ def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--frames", required=True, help="папка для кадров PNG")
     parser.add_argument("--only", type=int, help="отрендерить один кадр")
-    parser.add_argument("--samples", type=int, default=96)
+    parser.add_argument("--samples", type=int, help="по умолчанию 96, для вертикального кадра 40")
     parser.add_argument("--scale", type=int, default=100, help="размер кадра в процентах")
+    parser.add_argument("--vertical", action="store_true", help="кадр 9:16 для телефона")
     return parser.parse_args(argv)
 
 
@@ -152,10 +155,10 @@ def mesh_object(name, bm, material, parent=None):
     return obj
 
 
-def build_street(track):
+def build_street(track, vertical):
     """Окружение одного периода, повторённое вдоль трассы."""
     rng = random.Random(28)
-    boxes = {key: [] for key in ("wall", "orange", "ice", "white", "paint", "metal")}
+    boxes = {key: [] for key in ("wall", "orange", "ice", "white", "arch", "paint", "metal")}
 
     for side in (-1, 1):
         # Слева едет камера, поэтому ограждение и фасады там дальше
@@ -187,7 +190,7 @@ def build_street(track):
     # Световые арки над трассой
     for i in range(4):
         y = 10.0 * i + 3.0
-        boxes["white"].append(((0, y, 5.2), (7.0, 0.10, 0.06)))
+        boxes["arch"].append(((0, y, 5.2), (7.0, 0.10, 0.06)))
         boxes["metal"].append(((-2.4, y, 5.34), (17.6, 0.22, 0.20)))
         for x in (-11.2, 6.4):
             boxes["metal"].append(((x, y, 2.6), (0.16, 0.16, 5.4)))
@@ -200,12 +203,16 @@ def build_street(track):
         "ice": emissive("NeonIce", ICE, 18),
         "white": emissive("LampWhite", WHITE, 22),
     }
+    materials["arch"] = materials["white"]
     for key, items in boxes.items():
         bm = bmesh.new()
         for copy in COPIES:
             for center, size in items:
                 add_box(bm, (center[0], center[1] + copy * PERIOD, center[2]), size)
-        mesh_object(f"Street_{key}", bm, materials[key], track)
+        street = mesh_object(f"Street_{key}", bm, materials[key], track)
+        if vertical and key in ("arch", "metal"):
+            # В высоком кадре арки проходят за заголовком: оставлены только их отражения
+            street.visible_camera = False
 
     bm = bmesh.new()
     y0, y1 = COPIES[0] * PERIOD, (COPIES[-1] + 1) * PERIOD
@@ -282,10 +289,16 @@ def animate(track, rain, rain_height):
         key(wheel, "rotation_euler", 0, (0.0, -2 * math.pi * round(PERIOD / (2 * math.pi * radius))))
 
 
-def build_camera():
+def build_camera(vertical):
     scene = bpy.context.scene
     data = bpy.data.cameras.new("HeroCamera")
     data.lens = 42
+    if vertical:
+        # Машина занимает почти всю ширину и стоит в нижней трети, над ней место заголовку.
+        # Сдвиг объектива вместо наклона камеры: здания остаются вертикальными
+        data.sensor_fit = "HORIZONTAL"
+        data.lens = 51
+        data.shift_y = 0.30
     camera = bpy.data.objects.new("HeroCamera", data)
     scene.collection.objects.link(camera)
     scene.camera = camera
@@ -300,10 +313,10 @@ def build_camera():
         distance = 9.0 - 0.45 * math.sin(phase)
         position = Vector((-distance * math.sin(azimuth), 0.4 + distance * math.cos(azimuth),
                            0.62 + 0.10 * math.sin(phase)))
-        # Прицел сдвинут влево от машины, чтобы оставить место заголовку
+        # На широком кадре прицел сдвинут влево от машины, чтобы оставить место заголовку
         forward = (Vector((0, 0.1, 0.62)) - position).normalized()
         right = forward.cross(Vector((0, 0, 1))).normalized()
-        target = Vector((0, 0.1, 0.95)) - right * 1.25
+        target = Vector((0, 0.1, 0.62)) - right * 0.42 if vertical else Vector((0, 0.1, 0.95)) - right * 1.25
         camera.location = position
         camera.rotation_mode = "QUATERNION"
         camera.rotation_quaternion = (target - position).to_track_quat("-Z", "Y")
@@ -346,9 +359,10 @@ def setup_render(scene, args):
             print(f"Рендер на GPU: {backend}, {devices[0].name}")
             break
     cycles = scene.cycles
-    cycles.samples = args.samples
+    # В вертикальном кадре машина мельче, поэтому хватает меньшего числа проходов
+    cycles.samples = args.samples or (40 if args.vertical else 96)
     cycles.use_adaptive_sampling = True
-    cycles.adaptive_threshold = 0.03
+    cycles.adaptive_threshold = 0.05 if args.vertical else 0.03
     cycles.use_denoising = True
     cycles.denoising_use_gpu = True
     cycles.denoising_prefilter = "ACCURATE"
@@ -360,7 +374,7 @@ def setup_render(scene, args):
     cycles.caustics_refractive = False
 
     render = scene.render
-    render.resolution_x, render.resolution_y = WIDTH, HEIGHT
+    render.resolution_x, render.resolution_y = VERTICAL if args.vertical else (WIDTH, HEIGHT)
     render.resolution_percentage = args.scale
     render.fps = FPS
     render.use_motion_blur = True
@@ -388,7 +402,7 @@ def build_scene(args):
 
     track = bpy.data.objects.new("Track", None)
     scene.collection.objects.link(track)
-    build_street(track)
+    build_street(track, args.vertical)
     rain, rain_height = build_rain()
     animate(track, rain, rain_height)
 
@@ -397,7 +411,7 @@ def build_scene(args):
     area_light("KeySoft", (-3.4, 1.0, 3.4), (0, 0.4, 0.5), (3.5, 1.2), (0.85, 0.92, 1.0), 110, glossy=False)
     area_light("KickWarm", (-1.5, 6.0, 0.9), (0, 2.0, 0.3), (1.6, 0.5), (1.0, 0.42, 0.16), 30)
 
-    build_camera()
+    build_camera(args.vertical)
     setup_render(scene, args)
     setup_glow(scene)
     return scene

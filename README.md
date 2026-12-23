@@ -26,23 +26,15 @@ python -m http.server 8000
 
 ## Публикация на GitHub Pages
 
-Перед первой публикацией замените `<username>` на имя своего аккаунта GitHub в двух строках
-`index.html`: `og:url` и `og:image`. Соцсетям нужен полный адрес, поэтому только эти две ссылки
-абсолютные. Почта `partners@apexgarage.example` условная, замените её на настоящую.
+Код лежит в <https://github.com/okkkarinnn/apex-garage>. Почта `partners@apexgarage.example`
+условная, замените её на настоящую. Если сайт переедет на другой адрес, поправьте `og:url` и
+`og:image` в `index.html`: соцсетям нужен полный адрес, поэтому только эти ссылки абсолютные.
 
-1. Создайте на GitHub пустой репозиторий `apex-garage`, без README и лицензии.
-2. Свяжите с ним проект и отправьте код:
-
-   ```bash
-   git remote add origin https://github.com/<username>/apex-garage.git
-   git push -u origin main
-   ```
-
-3. Откройте в репозитории **Settings → Pages** и в поле **Source** выберите **GitHub Actions**.
-4. Если первый запуск успел упасть до этой настройки, откройте вкладку **Actions**, выберите
+1. Откройте в репозитории **Settings → Pages** и в поле **Source** выберите **GitHub Actions**.
+2. Если первый запуск успел упасть до этой настройки, откройте вкладку **Actions**, выберите
    **Deploy to GitHub Pages** и нажмите **Run workflow**.
-5. Адрес появится вверху страницы **Settings → Pages** и в завершённом запуске на вкладке
-   **Actions**: `https://<username>.github.io/apex-garage/`.
+3. Адрес появится вверху страницы **Settings → Pages** и в завершённом запуске на вкладке
+   **Actions**: `https://okkkarinnn.github.io/apex-garage/`.
 
 Дальше сайт обновляется сам после каждого `git push` в `main`. На бесплатном тарифе Pages
 работает только для публичных репозиториев.
@@ -64,9 +56,9 @@ GitHub Pages и браузеры хранят файлы в кеше. После
 
 | Файл | Где стоит номер |
 | --- | --- |
-| `styles.css?v=1`, `app.js?v=1` | `index.html` |
-| `hero.mp4?v=2`, `hero-mobile.mp4?v=1` | `index.html` |
-| `viewer.js?v=1` | `app.js` |
+| `styles.css?v=2`, `app.js?v=2` | `index.html` |
+| `hero.mp4?v=2`, `hero-mobile.mp4?v=2`, `hero-poster-mobile.*?v=2` | `index.html` |
+| `viewer.js?v=2` | `app.js` |
 | `concept-web.glb?v=1`, `studio.png?v=1` | `viewer.js` |
 
 После правки `viewer.js` поднимите и номер `app.js`: ссылка на него лежит внутри.
@@ -91,13 +83,14 @@ blender -b --factory-startup -P scripts/render_preview.py
 ### Видео первого экрана
 
 ```bash
-blender -b -P scripts/render_hero.py -- --frames <папка для кадров>
-bash scripts/encode_video.sh <папка для кадров>
+blender -b -P scripts/render_hero.py -- --frames <папка 1>
+blender -b -P scripts/render_hero.py -- --frames <папка 2> --vertical
+bash scripts/encode_video.sh <папка 1> <папка 2>
 ```
 
-Нужны видеокарта и ffmpeg. На RTX 3050 Laptop кадр занимает около 5 секунд, весь ролик около
-12 минут. Готовые кадры пропускаются, поэтому после правок сцены укажите новую папку.
-Вторая команда собирает `hero.mp4` (1920×1080) и `hero-mobile.mp4` (вертикальный, 810×1080).
+Нужны видеокарта и ffmpeg. На RTX 3050 Laptop широкий ролик рендерится около 12 минут,
+вертикальный около 18. Готовые кадры пропускаются, поэтому после правок сцены укажите новую
+папку. Последняя команда собирает `hero.mp4` (1920×1080) и `hero-mobile.mp4` (1080×1920).
 
 ### Картинки
 
@@ -107,7 +100,7 @@ python scripts/pack_images.py <папка>
 ```
 
 Второй команде нужен Pillow. Она делает WebP и AVIF нескольких размеров и ливреи для сайта.
-Файл `poster.png` в той же папке, первый кадр видео, станет постером.
+Файлы `poster.png` и `poster_mobile.png` в той же папке, первые кадры роликов, станут постерами.
 
 ### Шрифты, three.js и отражения
 

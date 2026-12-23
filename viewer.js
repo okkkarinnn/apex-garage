@@ -130,8 +130,9 @@ export async function createViewer({ canvas, callouts, compact, livery: firstLiv
 
   // ---------- Кадр ----------
 
-  // Поза камеры вокруг машины: азимут, высота, расстояние, точка прицела, сдвиг кадра
-  const pose = { az: 214, el: 7, dist: 10.5, tx: 0, ty: 0.42, tz: 0, shift: 0 };
+  // Поза камеры вокруг машины: азимут, высота, расстояние, точка прицела,
+  // сдвиг машины по ширине (shift) и вверх по высоте кадра (rise)
+  const pose = { az: 214, el: 7, dist: 10.5, tx: 0, ty: 0.42, tz: 0, shift: 0, rise: 0 };
   // То, что видно сейчас: догоняет pose, поэтому прокрутка рывками не дёргает машину
   const view = { ...pose };
   // Поворот пользователя прибавляется к позе и сбрасывается при выходе из конфигуратора
@@ -208,7 +209,7 @@ export async function createViewer({ canvas, callouts, compact, livery: firstLiv
       target.z + distance * Math.cos(azimuth) * Math.cos(elevation),
     );
     camera.lookAt(target);
-    camera.setViewOffset(width, height, -view.shift * width, 0, width, height);
+    camera.setViewOffset(width, height, -view.shift * width, view.rise * height, width, height);
     renderer.render(scene, camera);
     labels.update(activeChapter, camera, width, height);
     if (moving || turning) invalidate();
