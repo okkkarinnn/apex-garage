@@ -2,7 +2,7 @@
 //   npm i three@0.188 esbuild
 //   npx esbuild scripts/three-entry.js --bundle --minify --format=esm --legal-comments=none --outfile=vendor/three/three.bundle.min.js
 export {
-  ACESFilmicToneMapping, BackSide, BoxGeometry, CanvasTexture, Color, CompressedCubeTexture,
+  ACESFilmicToneMapping, BackSide, Box3, BoxGeometry, CanvasTexture, Color, CompressedCubeTexture,
   DataUtils, DirectionalLight, DoubleSide, Group, HalfFloatType, ImageBitmapLoader,
   LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, MeshBasicMaterial, PCFShadowMap,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, RepeatWrapping, RGBAFormat, Scene,

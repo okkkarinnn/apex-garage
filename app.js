@@ -308,20 +308,17 @@ const POSES = {
   aero: { az: 322, el: 12, dist: 6.4, tx: 0, ty: 0.52, tz: 1.55, shift: -0.17 },
   power: { az: 303, el: 6, dist: 7.7, tx: -0.3, ty: 0.46, tz: 0.75, shift: 0.3 },
   config: { az: 233, el: 9, dist: 12.2, tx: 0, ty: 0.34, tz: 0, shift: -0.115 },
-  compact: { az: 224, el: 11, dist: 8.7, tx: 0, ty: 0.36, tz: 0, shift: 0.025 },
+  compact: { az: 224, el: 11, dist: 8.7, tx: 0, ty: 0.36, tz: 0, shift: 0 },
 };
 const CHAPTERS = ['chassis', 'aero', 'power'];
 
 // Телефон: полный оборот за время истории. Начало и конец совпадают с позой конфигуратора.
-// Камера подходит ближе, когда машина видна спереди или сзади, и отходит для вида сбоку
-function turnPose(progress, landscape) {
-  const az = 224 + 360 * progress;
-  const angle = az * Math.PI / 180;
-  const span = 5.6 * Math.abs(Math.sin(angle)) + 2 * Math.abs(Math.cos(angle));
-  const dist = 4.1 + 0.8 * span;
-  // Ближний к камере конец машины кажется длиннее, сдвиг возвращает её в центр
-  const center = -0.035 * Math.sin(angle);
-  return { az, el: 13, dist: landscape ? dist * 1.3 : dist, tx: 0, ty: 0.4, tz: 0, shift: center + (landscape ? 0.19 : 0) };
+// Расстояние подбирает сцена по габаритам модели (frameCar в viewer.js).
+// Боком машина стоит напротив текста: в истории справа, в конфигураторе слева
+function phonePose(progress, landscape, inConfig) {
+  const pose = { az: 224 + 360 * progress, el: 13, shift: 0, rise: 0.03, room: 1 };
+  if (landscape) Object.assign(pose, { shift: inConfig ? -0.24 : 0.21, rise: -0.06, room: 0.52 });
+  return pose;
 }
 
 function initJourney(panel) {
@@ -389,7 +386,8 @@ function initJourney(panel) {
       return;
     }
     if (!pinned) {
-      Object.assign(viewer.pose, POSES.compact, { rise: 0 });
+      Object.assign(viewer.pose, POSES.compact, { rise: 0, room: 1 });
+      viewer.setFramed(!wideScreen.matches);
       viewer.setChapter('');
       setDrag(true);
       viewer.snap();
@@ -406,18 +404,29 @@ function initJourney(panel) {
   function directCompact() {
     const landscape = window.matchMedia('(orientation: landscape)');
     const chapters = findAll('[data-chapter]');
-    const head = find('.config__head');
-    const pose = viewer?.pose ?? { rise: 0 };
     const state = { progress: 0, config: false };
     const update = () => {
-      Object.assign(pose, turnPose(state.progress, landscape.matches));
-      if (state.config && landscape.matches) pose.shift -= 0.19;
+      if (viewer) Object.assign(viewer.pose, phonePose(state.progress, landscape.matches, state.config));
       const active = state.config ? -1 : Math.min(2, Math.floor(state.progress * 3));
       chapters.forEach((chapter, index) => chapter.classList.toggle('is-active', index === active));
-      head.classList.toggle('is-active', state.config);
       viewer?.invalidate();
     };
+    // В конфигураторе вьюер ниже ростом и стоит над настройками, см. .is-config в styles.css
+    const enterConfig = (inConfig) => {
+      if (state.config === inConfig) return;
+      const middle = () => {
+        const box = holder.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      const before = middle();
+      state.config = inConfig;
+      journey.classList.toggle('is-config', inConfig);
+      update();
+      viewer?.moved();
+      viewer?.settle(before - middle());
+    };
     viewer?.setChapter('');
+    viewer?.setFramed(true);
     setDrag(true);
     ScrollTrigger.create({
       trigger: story,
@@ -431,28 +440,18 @@ function initJourney(panel) {
       start: 'top 42%',
       endTrigger: journey,
       end: 'bottom top',
-      onToggle: ({ isActive, progress }) => { state.config = isActive || progress === 1; update(); },
-    });
-    // Настройки закрывают сцену снизу, машина поднимается в середину свободной части:
-    // между шапкой и показателями, которые к этому моменту дошли до 26% экрана
-    const rise = () => {
-      if (landscape.matches) return 0;
-      const middle = (find('[data-header]').offsetHeight + stage.offsetHeight / 0.7 * 0.26) / 2;
-      return 0.5 - middle / stage.offsetHeight;
-    };
-    gsap.fromTo(pose, { rise: 0 }, {
-      rise,
-      ease: 'none',
-      onUpdate: () => viewer?.invalidate(),
-      scrollTrigger: { trigger: '.readouts', start: 'top 70%', end: 'top 26%', scrub: true, invalidateOnRefresh: true },
+      onToggle: ({ isActive, progress }) => enterConfig(isActive || progress === 1),
+      onRefresh: ({ isActive, progress }) => enterConfig(isActive || progress === 1),
     });
     update();
+    return () => journey.classList.remove('is-config');
   }
 
   // Широкий экран: у каждой главы своя поза и подписи к деталям
   function directWide() {
     setDrag(false);
-    Object.assign(viewer.pose, POSES.intro, { rise: 0 });
+    viewer.setFramed(false);
+    Object.assign(viewer.pose, POSES.intro, { rise: 0, room: 1 });
     // Единица времени равна 1vh прокрутки: каждая глава высотой 200vh.
     // Сглаживает движение сама сцена (FOLLOW в viewer.js), поэтому scrub без задержки
     const timeline = gsap.timeline({
@@ -501,7 +500,7 @@ function initJourney(panel) {
   const load = async () => {
     status.textContent = 'Loading the car';
     try {
-      const { createViewer } = await import('./viewer.js?v=2');
+      const { createViewer } = await import('./viewer.js?v=3');
       viewer = await createViewer({
         canvas,
         callouts: find('[data-callouts]'),
@@ -701,9 +700,53 @@ function initForm() {
   });
 }
 
+/* ---------- Поворот телефона ---------- */
+
+// После поворота высота страницы другая, а прокрутка в пикселях прежняя, и вместо
+// конфигуратора на экране оказался бы другой раздел. Запоминаем, что стояло
+// на линии взгляда, и возвращаем это место
+function initRotation() {
+  const LINE = 0.65;
+  const places = findAll('main > section, #story, #configurator, .config__head, .readouts, .liveries, .panel input[type="range"]');
+  let width = window.innerWidth;
+  let place = null;
+
+  const remember = () => {
+    // Браузер сам сдвигает прокрутку во время поворота, это место не запоминаем
+    if (window.innerWidth !== width) return;
+    const line = window.innerHeight * LINE;
+    const element = places.filter((item) => item.getBoundingClientRect().top <= line).pop();
+    if (!element) {
+      place = null;
+      return;
+    }
+    const box = element.getBoundingClientRect();
+    place = { element, part: Math.min(1, (line - box.top) / (box.height || 1)) };
+  };
+
+  const restore = () => {
+    if (canAnimate()) ScrollTrigger.refresh();
+    if (place && window.scrollY > 0) {
+      const box = place.element.getBoundingClientRect();
+      const top = window.scrollY + box.top + box.height * place.part - window.innerHeight * LINE;
+      window.scrollTo({ top, behavior: 'instant' });
+    }
+    if (canAnimate()) ScrollTrigger.update();
+    width = window.innerWidth;
+  };
+
+  window.addEventListener('scroll', remember, { passive: true });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === width) return;
+    if (touchScreen.matches) requestAnimationFrame(restore);
+    else width = window.innerWidth;
+  });
+}
+
 initHeader();
 initHeroVideo();
 initJourney(initPanel());
+initRotation();
 initText();
 initLightbox();
 initForm();

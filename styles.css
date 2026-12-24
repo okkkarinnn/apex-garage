@@ -77,6 +77,7 @@ body::after {
 .manifesto {
   display: flex;
   align-items: center;
+  min-height: 92vh;
   min-height: 92svh;
   padding-block: var(--space);
 }
@@ -95,6 +96,8 @@ body::after {
 /* ---------- 3. История ---------- */
 
 .journey {
+  /* Высота вьюера в конфигураторе на телефоне */
+  --viewer: clamp(320px, 46vh, 420px);
   display: grid;
 }
 
@@ -152,6 +155,7 @@ body::after {
   position: sticky;
   top: 0;
   align-self: start;
+  height: 100vh;
   height: 100svh;
 }
 
@@ -171,6 +175,7 @@ body::after {
 
 @media (min-width: 900px) {
   .is-sticky .chapter {
+    height: 200vh;
     height: 200svh;
   }
 
@@ -179,6 +184,7 @@ body::after {
     top: 0;
     grid-template-columns: repeat(12, 1fr);
     column-gap: var(--gap);
+    height: 100vh;
     height: 100svh;
     padding-block: var(--header) 0;
   }
@@ -197,11 +203,13 @@ body::after {
    тексты глав сменяют друг друга под ней */
 @media (max-width: 899px) {
   .is-sticky .journey__stage {
+    height: 70vh;
     height: 70svh;
   }
 
   .is-sticky .story {
     display: grid;
+    height: 300vh;
     height: 300svh;
   }
 
@@ -210,6 +218,7 @@ body::after {
     position: sticky;
     top: 0;
     align-self: start;
+    height: 100vh;
     height: 100svh;
     opacity: 0;
     transition: opacity 300ms;
@@ -243,6 +252,7 @@ body::after {
 /* Телефон боком: машина во весь экран, текст слева */
 @media (max-width: 899px) and (orientation: landscape) {
   .is-sticky .journey__stage {
+    height: 100vh;
     height: 100svh;
   }
 
@@ -262,6 +272,13 @@ body::after {
   position: relative;
   width: 100%;
   height: 100%;
+}
+
+/* Подсветка за машиной: на телефоне тёмный кузов не сливается с фоном */
+@media (max-width: 899px) and (orientation: portrait) {
+  .viewer {
+    background: radial-gradient(ellipse 62% 34% at 50% 54%, #2E323D, rgba(46, 50, 61, 0.45) 45%, rgba(46, 50, 61, 0) 100%);
+  }
 }
 
 .viewer__canvas {
@@ -397,6 +414,22 @@ html:not(.is-sticky) .config {
 .config__stage {
   height: min(66vw, 560px);
   margin-inline: calc(-1 * var(--gutter));
+}
+
+/* Телефон без закреплённой сцены: вьюер всё равно остаётся над настройками */
+@media (max-width: 899px) {
+  .config__stage {
+    position: sticky;
+    top: var(--header);
+    z-index: 2;
+    height: var(--viewer);
+    background: var(--bg);
+  }
+
+  .config__stage:has(.is-failed) {
+    position: relative;
+    top: auto;
+  }
 }
 
 .config__stage:empty {
@@ -659,6 +692,7 @@ html:not(.is-sticky) .config {
   .is-sticky .config__inner {
     grid-template: auto 1fr auto / minmax(0, 1fr) clamp(320px, 33vw, 400px);
     gap: 24px 48px;
+    min-height: max(100vh, 720px);
     min-height: max(100svh, 720px);
     padding-block: calc(var(--header) + 28px) 36px;
   }
@@ -680,58 +714,57 @@ html:not(.is-sticky) .config {
   }
 }
 
-/* Телефон: сквозь заголовок видна закреплённая машина, показатели и настройки
-   наезжают на сцену снизу непрозрачным листом */
+/* Телефон: настройки идут одной колонкой под вьюером. Вьюер закреплён над ними,
+   поэтому машина видна, пока меняют ливрею и углы крыльев */
 @media (max-width: 899px) {
   /* Конфигуратор заходит на конец истории, чтобы после оборота не было пустой прокрутки */
   .is-sticky .config {
     position: relative;
+    margin-top: -50vh;
     margin-top: -50svh;
   }
 
   .is-sticky .config__inner {
-    gap: 0;
-    padding-block: 0;
+    padding-top: calc(var(--header) + var(--viewer) + 32px);
   }
 
-  .is-sticky .config__head {
-    min-height: 70svh;
-    padding-top: calc(var(--header) + 24px);
-    opacity: 0;
-    transition: opacity 300ms;
-  }
-
-  .is-sticky .config__head.is-active {
-    opacity: 1;
-  }
-
-  .is-sticky .readouts,
-  .is-sticky .panel {
-    position: relative;
-    /* Фон до краёв экрана, шире колонки */
-    border-image: conic-gradient(var(--bg) 0 0) fill 0 / 0 / 0 100vw;
-  }
-
-  .is-sticky .readouts {
-    padding-block: 8px 32px;
-  }
-
-  .is-sticky .readouts::before {
-    content: "";
-    position: absolute;
-    inset: auto calc(-1 * var(--gutter)) 100%;
-    height: 48px;
-    background: linear-gradient(transparent, var(--bg));
-  }
-
-  .is-sticky .panel {
-    padding-bottom: var(--space);
+  .panel input {
+    scroll-margin-top: calc(var(--header) + var(--viewer) + 24px);
   }
 }
 
+@media (max-width: 899px) and (orientation: portrait) {
+  .is-config .journey__stage {
+    z-index: 2;
+    height: calc(var(--header) + var(--viewer));
+    background: var(--bg);
+  }
+
+  .is-config .viewer {
+    height: var(--viewer);
+    margin-top: var(--header);
+  }
+
+  /* Настройки уходят под вьюер мягко, без резкой границы */
+  .is-config .journey__stage::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 24px;
+    background: linear-gradient(var(--bg), transparent);
+    pointer-events: none;
+  }
+}
+
+/* Телефон боком: машина слева, настройки справа */
 @media (max-width: 899px) and (orientation: landscape) {
-  .is-sticky .config__head {
-    min-height: 100svh;
+  .is-sticky .config__inner {
+    padding-top: calc(var(--header) + 24px);
+    padding-left: 54%;
+  }
+
+  .panel input {
+    scroll-margin-top: calc(var(--header) + 24px);
   }
 }
 
@@ -1177,6 +1210,7 @@ html:not(.is-sticky) .config {
 .lightbox {
   width: 100vw;
   max-width: none;
+  height: 100vh;
   height: 100dvh;
   max-height: none;
   margin: 0;
@@ -1199,6 +1233,7 @@ html:not(.is-sticky) .config {
   width: auto;
   max-width: min(1400px, 100vw - 2 * var(--gutter));
   height: auto;
+  max-height: calc(100vh - 190px);
   max-height: calc(100dvh - 190px);
 }
 
@@ -1263,6 +1298,7 @@ html:not(.is-sticky) .config {
 @media (max-height: 500px) and (orientation: landscape) {
   .lightbox img {
     max-width: calc(100vw - 180px);
+    max-height: calc(100vh - 64px);
     max-height: calc(100dvh - 64px);
   }
 

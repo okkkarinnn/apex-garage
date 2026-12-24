@@ -1,7 +1,7 @@
 // 3D-сцена болида: загрузка GLB, свет, пол с отражением, ливреи, крылья, подписи.
 // Модуль подключается из app.js динамически, когда сцена приближается к экрану.
 
-import * as THREE from './vendor/three/three.bundle.min.js';
+import * as THREE from './vendor/three/three.bundle.min.js?v=2';
 
 const { GLTFLoader, DRACOLoader, OrbitControls } = THREE;
 
@@ -11,6 +11,8 @@ const RAD = Math.PI / 180;
 const PAGE = '#0A0A0C';
 // Доля пути к новой позе за кадр при 60 Гц. На других частотах пересчитывается по времени
 const FOLLOW = 0.08;
+// Отступ машины от краёв кадра на телефоне, доля ширины
+const MARGIN = 0.08;
 // Наклон орбиты, который соответствует нулевому повороту пользователя
 const ORBIT_POLAR = 80;
 
@@ -113,6 +115,13 @@ export async function createViewer({ canvas, callouts, compact, livery: firstLiv
     materials.get(name).envMapIntensity = strength;
   }
   scene.add(car);
+  const box = new THREE.Box3().setFromObject(car);
+  const bounds = { center: box.getCenter(new THREE.Vector3()), corners: [] };
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) bounds.corners.push(new THREE.Vector3(x, y, z).sub(bounds.center));
+    }
+  }
 
   // Отражение: та же геометрия, перевёрнутая под полупрозрачный пол
   const mirror = car.clone(true);
@@ -131,8 +140,10 @@ export async function createViewer({ canvas, callouts, compact, livery: firstLiv
   // ---------- Кадр ----------
 
   // Поза камеры вокруг машины: азимут, высота, расстояние, точка прицела,
-  // сдвиг машины по ширине (shift) и вверх по высоте кадра (rise)
-  const pose = { az: 214, el: 7, dist: 10.5, tx: 0, ty: 0.42, tz: 0, shift: 0, rise: 0 };
+  // сдвиг машины по ширине (shift) и вверх по высоте кадра (rise), доля ширины под машину (room)
+  const pose = { az: 214, el: 7, dist: 10.5, tx: 0, ty: 0.42, tz: 0, shift: 0, rise: 0, room: 1 };
+  // Телефон: расстояние считается по габаритам модели, dist и tx, ty, tz не используются
+  let framed = false;
   // То, что видно сейчас: догоняет pose, поэтому прокрутка рывками не дёргает машину
   const view = { ...pose };
   // Поворот пользователя прибавляется к позе и сбрасывается при выходе из конфигуратора
@@ -190,6 +201,31 @@ export async function createViewer({ canvas, callouts, compact, livery: firstLiv
     return moving;
   }
 
+  // Подбирает расстояние, с которого габариты модели целиком помещаются в кадр с отступом 8%.
+  // Для каждого угла коробки: расстояние = |x| / tan(hFov / 2) + насколько угол ближе центра.
+  // Ближний конец машины выглядит длиннее, поэтому кадр ещё и выравнивается по центру
+  function frameCar(azimuth, elevation, aspect) {
+    const back = new THREE.Vector3(
+      Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation));
+    const right = new THREE.Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
+    const up = new THREE.Vector3().crossVectors(back, right);
+    const corners = bounds.corners.map((corner) => [corner.dot(right), corner.dot(up), corner.dot(back)]);
+    const tanV = Math.tan((camera.fov * RAD) / 2);
+    const tanH = tanV * aspect;
+    const roomH = tanH * view.room * (1 - 2 * MARGIN);
+    const roomV = tanV * (1 - 2 * MARGIN);
+    let shift = 0;
+    let distance = 0;
+    for (let step = 0; step < 4; step += 1) {
+      // shift в долях ширины кадра, на экране вся ширина это 2
+      distance = Math.max(...corners.map(([x, y, z]) => z + Math.max(
+        x / (roomH - 2 * shift * tanH), -x / (roomH + 2 * shift * tanH), Math.abs(y) / roomV)));
+      const sides = corners.map(([x, , z]) => x / (distance - z) / tanH);
+      shift = -(Math.max(...sides) + Math.min(...sides)) / 4;
+    }
+    return { distance, shift };
+  }
+
   function render(now) {
     frame = 0;
     if (!width || !height) return;
@@ -198,18 +234,25 @@ export async function createViewer({ canvas, callouts, compact, livery: firstLiv
     const turning = controls.enabled && controls.update();
     if (controls.enabled) readOrbit();
     const aspect = width / height;
-    // На узких экранах камера отходит, чтобы машина помещалась по ширине
-    const distance = view.dist * Math.max(1, 1.62 / aspect);
     const azimuth = (view.az + user.az) * RAD;
     const elevation = THREE.MathUtils.clamp(view.el + user.el, 2, 70) * RAD;
+    // На узких экранах камера отходит, чтобы машина помещалась по ширине
+    let distance = view.dist * Math.max(1, 1.62 / aspect);
+    let shift = view.shift;
     const target = new THREE.Vector3(view.tx, view.ty, view.tz);
+    if (framed) {
+      const fit = frameCar(azimuth, elevation, aspect);
+      distance = fit.distance;
+      shift += fit.shift;
+      target.copy(bounds.center);
+    }
     camera.position.set(
       target.x + distance * Math.sin(azimuth) * Math.cos(elevation),
       target.y + distance * Math.sin(elevation),
       target.z + distance * Math.cos(azimuth) * Math.cos(elevation),
     );
     camera.lookAt(target);
-    camera.setViewOffset(width, height, -view.shift * width, view.rise * height, width, height);
+    camera.setViewOffset(width, height, -shift * width, view.rise * height, width, height);
     renderer.render(scene, camera);
     labels.update(activeChapter, camera, width, height);
     if (moving || turning) invalidate();
@@ -217,14 +260,22 @@ export async function createViewer({ canvas, callouts, compact, livery: firstLiv
 
   const resize = () => {
     const box = canvas.parentElement.getBoundingClientRect();
-    if (!box.width || !box.height) return;
+    if (!box.width || !box.height) {
+      width = 0;
+      height = 0;
+      return;
+    }
+    // Контейнер был пустым: наблюдатель видимости мог посчитать сцену невидимой
+    if (!width) visible = true;
     width = Math.round(box.width);
     height = Math.round(box.height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 900 ? 1.5 : 2));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    invalidate();
+    // Смена размера стирает холст, поэтому кадр рисуется сразу, а не в следующем обновлении
+    cancelAnimationFrame(frame);
+    render(performance.now());
   };
   let observed = canvas.parentElement;
   const sizeObserver = new ResizeObserver(resize);
@@ -236,6 +287,11 @@ export async function createViewer({ canvas, callouts, compact, livery: firstLiv
   });
   visibility.observe(canvas);
   document.addEventListener('visibilitychange', invalidate);
+  // Телефон может отобрать видеопамять у вкладки. three.js восстановит сцену, остаётся нарисовать кадр
+  canvas.addEventListener('webglcontextrestored', () => {
+    renderer.shadowMap.needsUpdate = true;
+    invalidate();
+  });
 
   setOrbit(0, 0);
   controls.addEventListener('change', invalidate);
@@ -330,6 +386,19 @@ export async function createViewer({ canvas, callouts, compact, livery: firstLiv
     accent,
     info: renderer.info,
     invalidate,
+    bounds,
+    camera,
+    // Кадр по габаритам модели для телефона
+    setFramed(value) {
+      framed = value;
+      invalidate();
+    },
+    // Холст сместился на экране: машина остаётся на месте и плавно доезжает в новый центр
+    settle(offset) {
+      if (!height) return;
+      view.rise -= offset / height;
+      render(performance.now());
+    },
     // Мгновенно ставит камеру в текущую позу, без догоняющего движения
     snap() {
       Object.assign(view, pose);
