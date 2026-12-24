@@ -790,6 +790,12 @@ html:not(.is-sticky) .config {
   border-top: 1px solid var(--line);
 }
 
+@media (max-width: 899px) {
+  .entry {
+    padding-block: var(--space);
+  }
+}
+
 .entry:nth-of-type(even) {
   background: var(--bg-2);
 }
@@ -845,8 +851,25 @@ html:not(.is-sticky) .config {
 }
 
 @media (max-width: 899px) {
+  /* Подпись встаёт под сцену, машина оказывается ближе к заголовку */
+  .tunnel {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tunnel__flow {
+    height: clamp(260px, 70vw, 320px);
+  }
+
+  .tunnel__caption {
+    order: 1;
+    margin-block: 12px 0;
+  }
+
   .tunnel__controls {
+    order: 2;
     grid-template-columns: 1fr;
+    gap: 16px;
   }
 
   /* Две строки держат место, чтобы кнопка не прыгала при смене текста */
@@ -959,32 +982,22 @@ html:not(.is-sticky) .config {
 }
 
 .lap__result .button {
-  min-width: 148px;
+  min-width: 160px;
+}
+
+.button:disabled {
+  border-color: var(--control);
+  background: transparent;
+  color: var(--soft);
+  cursor: default;
 }
 
 /* ---------- 07. Хронология ---------- */
 
 .stages {
-  --progress: 1;
-  position: relative;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0 var(--gap);
-}
-
-.stages::before,
-.stages::after {
-  content: "";
-  position: absolute;
-  inset: 6px 0 auto;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.24);
-}
-
-.stages::after {
-  background: var(--accent);
-  transform: scaleX(var(--progress));
-  transform-origin: 0 0;
 }
 
 .stage {
@@ -992,17 +1005,23 @@ html:not(.is-sticky) .config {
   padding-top: 40px;
 }
 
-.stage::before {
+/* Линия собрана из отрезков: серый лежит под оранжевым, у каждого этапа свой */
+.stage::before,
+.stage::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
-  width: 13px;
-  height: 13px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
+  inset: 6px calc(-1 * var(--gap)) auto 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.stage::after {
   background: var(--accent);
+}
+
+.stage:last-child::before,
+.stage:last-child::after {
+  right: 0;
 }
 
 .stage__date {
@@ -1011,10 +1030,25 @@ html:not(.is-sticky) .config {
   letter-spacing: -0.02em;
 }
 
+/* Точка */
+.stage__date::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 13px;
+  height: 13px;
+  border: 2px solid;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .stage h3 {
   min-height: 2.3em;
   margin-block: 10px 14px;
   font-size: clamp(20px, 1.75vw, 24px);
+  text-wrap: balance;
 }
 
 .stage__note {
@@ -1023,36 +1057,39 @@ html:not(.is-sticky) .config {
   line-height: 1.5;
 }
 
-/* Со скриптом этапы загораются по мере прокрутки */
-.is-live .stage::before {
-  background: var(--bg);
-}
-
-.is-live .stage.is-active::before {
-  background: var(--accent);
-}
-
-.is-live .stage:not(.is-active)::before {
-  border-color: var(--control);
+/* Со скриптом этапы загораются, когда попадают на экран */
+.is-live .stage::after,
+.is-live .stage__note {
+  opacity: 0;
+  transition: opacity 500ms;
 }
 
 .is-live .stage__date {
-  color: var(--muted);
+  color: var(--control);
+  transition: color 500ms;
 }
 
-.is-live .stage.is-active .stage__date {
+.is-live .is-active::after,
+.is-live .is-active .stage__note {
+  opacity: 1;
+}
+
+.is-live .is-active .stage__date {
   color: var(--accent);
 }
 
-.is-live .stage__note {
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 400ms, transform 400ms var(--ease);
-}
+/* На широком экране этапы видны все сразу и загораются по очереди */
+@media (min-width: 1100px) {
+  .stage:nth-child(2) { --delay: 180ms; }
+  .stage:nth-child(3) { --delay: 360ms; }
+  .stage:nth-child(4) { --delay: 540ms; }
+  .stage:nth-child(5) { --delay: 720ms; }
+  .stage:nth-child(6) { --delay: 900ms; }
 
-.is-live .stage.is-active .stage__note {
-  opacity: 1;
-  transform: none;
+  .is-live .stage::after,
+  .is-live :is(.stage__date, .stage__note) {
+    transition-delay: var(--delay, 0ms);
+  }
 }
 
 @media (max-width: 1099px) {
@@ -1061,22 +1098,24 @@ html:not(.is-sticky) .config {
     gap: 40px;
   }
 
-  .stages::before,
-  .stages::after {
-    inset: 0 auto 0 6px;
-    width: 1px;
-    height: auto;
-  }
-
-  .stages::after {
-    transform: scaleY(var(--progress));
-  }
-
   .stage {
     padding: 0 0 0 36px;
   }
 
-  .stage::before {
+  .stage::before,
+  .stage::after {
+    inset: 10px auto -50px 6px;
+    width: 1px;
+    height: auto;
+  }
+
+  .stage:last-child::before,
+  .stage:last-child::after {
+    right: auto;
+    bottom: 0;
+  }
+
+  .stage__date::before {
     top: 4px;
   }
 
@@ -1121,10 +1160,14 @@ html:not(.is-sticky) .config {
   order: 1;
 }
 
-@media (max-width: 700px) {
+/* Телефон: фото сверху, текст под ним */
+@media (max-width: 767px) {
   .fact {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr 1fr;
+  }
+
+  .fact img {
+    aspect-ratio: 4 / 3;
   }
 
   .fact:nth-child(even) picture {
@@ -1132,7 +1175,10 @@ html:not(.is-sticky) .config {
   }
 
   .fact h3 {
-    padding: 24px 20px;
+    max-width: none;
+    padding: 20px 20px 24px;
+    font-size: 22px;
+    line-height: 1.6;
   }
 }
 
@@ -1308,17 +1354,18 @@ html:not(.is-sticky) .config {
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 767px) {
+  /* Схема сжимается вместе с экраном, поэтому подписи крупнее: на экране это 11 и 13 px */
   .track text {
-    font-size: 30px;
+    font-size: clamp(22px, 45px - 3.6vw, 32px);
   }
 
   .track .track__sector {
-    font-size: 36px;
+    font-size: clamp(26px, 52px - 4.2vw, 37px);
   }
 
   .track__road {
-    stroke-width: 22;
+    stroke-width: 20;
   }
 
   .track__car circle:last-child {
@@ -1334,32 +1381,50 @@ html:not(.is-sticky) .config {
     width: 100%;
   }
 
+  .paddock .field input {
+    height: 48px;
+    min-height: 0;
+  }
+
   .compare__current dl {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* Название строки встаёт над значениями, колонкам хватает ширины */
+  /* Таблица превращается в карточки: параметр сверху, под ним два равных столбца */
+  .compare__table :is(thead, tbody) {
+    display: grid;
+    gap: 12px;
+  }
+
+  .compare__table thead {
+    margin-bottom: 12px;
+  }
+
   .compare__table thead td {
     display: none;
   }
 
-  .compare__table thead tr,
-  .compare__table tbody tr {
+  .compare__table tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-bottom: 1px solid var(--line);
+    gap: 4px 16px;
+  }
+
+  .compare__table tbody tr {
+    padding: 14px 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
   }
 
   .compare__table :is(th, td) {
-    padding: 0 12px 16px 0;
+    padding: 0;
     border: 0;
   }
 
   .compare__table th[scope="row"] {
     grid-column: 1 / -1;
-    padding-block: 14px 4px;
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .compare__gap {

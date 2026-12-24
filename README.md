@@ -56,9 +56,9 @@ GitHub Pages и браузеры хранят файлы в кеше. После
 
 | Файл | Где стоит номер |
 | --- | --- |
-| `styles.css?v=4`, `app.js?v=4` | `index.html` |
+| `styles.css?v=5`, `app.js?v=5` | `index.html` |
 | `hero.mp4?v=2`, `hero-mobile.mp4?v=2`, `hero-poster-mobile.*?v=2` | `index.html` |
-| `viewer.js?v=3`, `sections.js?v=1` | `app.js` |
+| `viewer.js?v=3`, `sections.js?v=2` | `app.js` |
 | `concept-web.glb?v=1`, `studio.png?v=1`, `three.bundle.min.js?v=2` | `viewer.js` |
 
 После правки `viewer.js` или `sections.js` поднимите и номер `app.js`: ссылка на него лежит внутри.

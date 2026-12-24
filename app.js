@@ -210,7 +210,9 @@ function createStore() {
       return [];
     }
   };
-  let items = read();
+  // Список читается один раз, при первом обращении: сохранение или открытие блока сравнения
+  let items = null;
+  const list = () => { items ??= read(); return items; };
   const write = (next) => {
     items = next;
     try {
@@ -223,21 +225,21 @@ function createStore() {
   // Вторая вкладка могла изменить список
   window.addEventListener('storage', (event) => {
     if (event.key !== KEY && event.key !== null) return;
-    items = read();
+    items = null;
     listeners.forEach((listener) => listener());
   });
   return {
-    list: () => items,
+    list,
     // Возвращает фразу для строки статуса
     save({ livery, rear, front }) {
-      const same = items.find((item) => item.livery === livery && item.rear === rear && item.front === front);
+      const same = list().find((item) => item.livery === livery && item.rear === rear && item.front === front);
       if (same) return `Already saved as Setup ${same.id}.`;
       if (items.length >= LIMIT) return 'Six setups are saved. Remove one in section 09 first.';
       const id = Math.max(0, ...items.map((item) => item.id)) + 1;
       write([...items, { id, livery, rear, front }]);
       return items.length < 2 ? `Saved as Setup ${id}. Save one more to compare.` : `Saved as Setup ${id}. Compare it in section 09.`;
     },
-    remove: (id) => write(items.filter((item) => item.id !== id)),
+    remove: (id) => write(list().filter((item) => item.id !== id)),
     onChange: (listener) => listeners.push(listener),
   };
 }
@@ -314,6 +316,12 @@ function initPanel(store) {
     update();
   });
   panel.addEventListener('submit', (event) => event.preventDefault());
+  // Ползунок в аэротрубе меняет ту же настройку. Он работает и до загрузки sections.js
+  find('[data-tunnel-rear]').addEventListener('input', (event) => {
+    rear.value = event.target.value;
+    copyStatus.textContent = '';
+    update();
+  });
 
   find('[data-copy]').addEventListener('click', async () => {
     const state = setup();
@@ -344,15 +352,7 @@ function initPanel(store) {
     scrollToConfigurator();
   });
 
-  // Ползунок в аэротрубе меняет ту же настройку, что и ползунок конфигуратора
-  const change = (next) => {
-    if (next.rear !== undefined) rear.value = next.rear;
-    if (next.front !== undefined) front.value = next.front;
-    copyStatus.textContent = '';
-    update();
-  };
-
-  return { setup, change, onChange: (listener) => listeners.push(listener) };
+  return { setup, onChange: (listener) => listeners.push(listener) };
 }
 
 // ---------------------------------------------------------------------------
@@ -685,6 +685,16 @@ function initLightbox() {
 
 const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
 
+// Экранная клавиатура выезжает не сразу, после этого поле ставим в видимую часть
+function keepInView(field) {
+  field.addEventListener('focus', () => {
+    if (!touchScreen.matches) return;
+    window.setTimeout(() => {
+      if (document.activeElement === field) field.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+    }, 300);
+  });
+}
+
 function initForm() {
   const form = find('[data-form]');
   const status = find('[data-form-status]');
@@ -718,13 +728,7 @@ function initForm() {
     field.addEventListener('input', () => {
       if (field.getAttribute('aria-invalid') === 'true') validate(field);
     });
-    // Экранная клавиатура выезжает не сразу, после этого поле ставим в видимую часть
-    field.addEventListener('focus', () => {
-      if (!touchScreen.matches) return;
-      window.setTimeout(() => {
-        if (document.activeElement === field) field.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-      }, 300);
-    });
+    keepInView(field);
   });
 
   findAll('[data-package]').forEach((button) => {
@@ -810,8 +814,8 @@ function loadSections(panel, store) {
   const observer = new IntersectionObserver((entries) => {
     if (!entries.some((entry) => entry.isIntersecting)) return;
     observer.disconnect();
-    import('./sections.js?v=1').then(({ initSections }) => initSections({
-      find, findAll, number, estimate, isEmail, canAnimate, reducedMotion, ScrollTrigger, panel, store,
+    import('./sections.js?v=2').then(({ initSections }) => initSections({
+      find, findAll, number, estimate, isEmail, keepInView, reducedMotion, panel, store,
     })).catch((error) => console.warn('Sections are unavailable:', error));
   }, { rootMargin: '150% 0px' });
   findAll('.entry').forEach((section) => observer.observe(section));

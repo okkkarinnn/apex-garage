@@ -179,11 +179,10 @@ const LAYERS = [
 const HULL = [0, 0, 0.184, 0.271, 0.297, 0.32, 0.34, 0.464, 0.513, 0.522, 0.519, 0.481, 0.458, 0.47, 0.513,
   0.524, 0.524, 0.628, 0.689, 0.689, 0.686, 0.683, 0.674, 0.66, 0.726, 0.752, 0.755, 0.726, 0.718, 0.706,
   0.686, 0.666, 0.657, 0.657, 0.657, 0.654, 0.651, 0.648, 0.64, 0.631, 0.622, 0.6, 0.56, 0.5, 0.42, 0.34, 0, 0];
-const COLUMNS = 130;
+const COLUMNS = 96;
 const HEAT_STEPS = 8;
+const [OVER, SIDE, FLOOR] = [0, 1, 2]; // линия над машиной, вдоль борта, под днищем
 const LOADED_FROM = 20; // градусов: с этого угла поток меняется
-// Нагрузка на задний край растёт сразу после порога, полная при 35°
-const loadOf = (rear) => clamp((rear - LOADED_FROM) / 15) ** 0.6;
 const COLD = [127, 214, 255];
 const HOT = [255, 90, 31];
 
@@ -209,125 +208,167 @@ function initTunnel({ find, panel, reducedMotion }) {
   const output = find('[data-tunnel-value]', section);
   const note = find('[data-tunnel-note]', section);
   const context = canvas.getContext('2d');
+  // still: дорога, тонкие линии и машина. ready: готовый кадр, он целиком копируется на экран
   const still = document.createElement('canvas');
   const back = still.getContext('2d');
+  const ready = document.createElement('canvas');
+  const front = ready.getContext('2d');
   const sheets = new Map();
-  const colors = Array.from({ length: HEAT_STEPS }, (_, index) => {
-    const share = index / (HEAT_STEPS - 1);
-    return COLD.map((value, channel) => Math.round(mix(value, HOT[channel], share))).join();
+  // Цвета линий по нагреву: тонкие неподвижные, тусклые и яркие бегущие
+  const palette = (alpha) => Array.from({ length: HEAT_STEPS }, (_, heat) => {
+    const color = COLD.map((value, channel) => Math.round(mix(value, HOT[channel], heat / (HEAT_STEPS - 1))));
+    return `rgba(${color.join()}, ${Math.min(1, alpha * (1 + heat * 0.07)).toFixed(3)})`;
   });
+  const TRAIL = palette(0.2);
+  const DIM = palette(0.3);
+  const BRIGHT = palette(0.72);
   const view = { width: 0, height: 0, ratio: 1, scale: 1, left: 0, ground: 0 };
   const wings = { rear: panel.setup().rear, front: panel.setup().front };
   let target = panel.setup();
+  let load = 0;
   let lines = [];
   let hull = [];
+  // Память под линии и отрезки выделяется один раз, в цикле анимации объекты не создаются
   let paths = new Float32Array(0);
   let heats = new Uint8Array(0);
+  let parts = new Float32Array(0);
+  let kinds = new Uint8Array(0);
+  let count = 0;
   let frame = 0;
   let last = 0;
   let clock = 0;
   let visible = false;
+  let shaped = false;
+  let painted = false;
   let paused = reducedMotion.matches;
 
-  // Зёрна линий постоянные, чтобы рисунок потока не прыгал при смене размера
   const seed = () => {
+    const amount = reducedMotion.matches ? 60 : window.innerWidth < 768 ? 160 : 400;
+    if (lines.length === amount) return;
+    // Зёрна линий постоянные, чтобы рисунок потока не прыгал при смене размера
     let state = 28;
     const random = () => { state = (state * 16807) % 2147483647; return state / 2147483647; };
-    const count = window.innerWidth < 768 ? 200 : 400;
-    if (lines.length === count) return;
-    lines = Array.from({ length: count }, (_, index) => ({
-      kind: index % 12 === 5 ? 'floor' : index % 8 === 3 ? 'side' : 'over',
+    lines = Array.from({ length: amount }, (_, index) => ({
+      kind: index % 12 === 5 ? FLOOR : index % 8 === 3 ? SIDE : OVER,
       height: random(),
       phase: random(),
       speed: mix(0.16, 0.27, random()),
       length: mix(0.08, 0.2, random()),
-      trail: index % 7 === 0,
+      trail: index % (amount < 400 ? 4 : 7) === 0,
       bright: random() > 0.55,
     }));
-    paths = new Float32Array(count * COLUMNS);
-    heats = new Uint8Array(count * COLUMNS);
+    const cells = amount * COLUMNS;
+    paths = new Float32Array(cells);
+    heats = new Uint8Array(cells);
+    parts = new Float32Array(cells * 4);
+    kinds = new Uint8Array(cells);
   };
 
   // Форма всех линий для текущих углов. Условная картина обтекания, а не расчёт CFD
   const shape = () => {
     const tilt = wings.rear / 35;
-    const load = loadOf(wings.rear);
+    const nose = (wings.front / 5) * 0.06;
     const ceiling = (view.ground / view.scale) * 1.12;
-    lines.forEach((line, row) => {
-      for (let column = 0; column < COLUMNS; column += 1) {
-        const x = ((column / (COLUMNS - 1)) * view.width - view.left) / view.scale;
-        const wake = smooth((x - 5.1) / 1.6);
+    load = clamp((wings.rear - LOADED_FROM) / 15) ** 0.6;
+    for (let column = 0; column < COLUMNS; column += 1) {
+      const x = ((column / (COLUMNS - 1)) * view.width - view.left) / view.scale;
+      const wake = smooth((x - 5.1) / 1.6);
+      const rise = smooth((x - 5.2) / 1.5);
+      const press = 0.5 * load * bell(x - 4.5, 1);
+      const lift = 0.16 * tilt + 0.42 * load;
+      const noseHere = nose * bell(x - 1, 0.5);
+      const heatWing = bell(x - 5.5, x > 5.5 ? 1.9 : 0.8);
+      const heatDeck = 0.85 * bell(x - 4.3, 0.9);
+      for (let row = 0; row < lines.length; row += 1) {
+        const line = lines[row];
         let y;
-        if (line.kind === 'floor') {
+        if (line.kind === FLOOR) {
           y = 0.02 + 0.1 * line.height + wake * (0.16 + 0.3 * tilt) * (0.4 + line.height);
-        } else if (line.kind === 'side') {
+        } else if (line.kind === SIDE) {
           y = 0.12 + 0.5 * line.height + 0.05 * Math.sin(x * 1.1 + line.phase * 6) + wake * 0.2 * tilt;
         } else {
           const free = 0.03 + ceiling * line.height ** 1.6;
           const level = clamp(free / 0.7) * 2;
-          const base = Math.min(1, Math.floor(level));
+          const base = level < 1 ? 0 : 1;
           const body = mix(hull[base][column], hull[base + 1][column], level - base) * Math.exp(-free * 0.35);
           let gap = free * (1 - body / ceiling);
           // Нагруженное крыло подсасывает воздух: линии над задней палубой прижимаются к кузову
-          gap *= 1 - 0.5 * load * bell(x - 4.5, 1) * Math.exp(-gap / 0.5);
-          const lift = (0.16 * tilt + 0.42 * load) * bell(body + gap - 0.95, 0.75);
-          const nose = (wings.front / 5) * 0.06 * bell(x - 1, 0.5) * bell(free, 0.4);
-          y = body + gap + lift * smooth((x - 5.2) / 1.5) + nose;
+          gap *= 1 - press * Math.exp(-gap / 0.5);
+          y = body + gap;
+          if (rise > 0) y += lift * bell(y - 0.95, 0.75) * rise;
+          if (noseHere) y += noseHere * bell(free, 0.4);
         }
-        const heat = load * Math.max(
-          bell(x - 5.5, x > 5.5 ? 1.9 : 0.8) * bell(y - (0.95 + wake * 0.35), 0.42),
-          0.85 * bell(x - 4.3, 0.9) * bell(y - 0.85, 0.24),
-        );
         const cell = row * COLUMNS + column;
         paths[cell] = y;
-        heats[cell] = Math.round(clamp(heat * 1.25) * (HEAT_STEPS - 1));
+        heats[cell] = load && Math.round(clamp(1.25 * load * Math.max(
+          heatWing * bell(y - (0.95 + wake * 0.35), 0.42),
+          heatDeck * bell(y - 0.85, 0.24),
+        )) * (HEAT_STEPS - 1));
       }
-    });
+    }
   };
 
-  // Отрезок линии от доли from до to. Соседние куски одного цвета идут одним росчерком
-  const trace = (row, from, to, buckets, time) => {
-    const line = lines[row];
-    const load = loadOf(wings.rear);
+  // Кладёт в общий список отрезки одной линии от доли from до to
+  const trace = (row, from, to, shade) => {
+    const phase = lines[row].phase * 40 - clock * 6;
     const first = Math.max(0, Math.ceil(from * (COLUMNS - 1)));
     const final = Math.min(COLUMNS - 1, Math.floor(to * (COLUMNS - 1)));
-    let previous = -1;
+    const step = view.width / (COLUMNS - 1);
     let px = 0;
     let py = 0;
     for (let column = first; column <= final; column += 1) {
       const cell = row * COLUMNS + column;
-      const x = (column / (COLUMNS - 1)) * view.width;
+      const x = column * step;
+      let y = paths[cell];
       const behind = clamp(((x - view.left) / view.scale - 5.4) / 1.5);
-      const shake = behind * (0.012 + 0.05 * load) * bell(paths[cell] - 0.8, 0.6)
-        * Math.sin(column * 0.55 - time * 6 + line.phase * 40);
-      const y = view.ground - (paths[cell] + shake) * view.scale;
-      const heat = heats[cell];
+      // За машиной поток дрожит, с нагруженным крылом сильнее
+      if (behind) y += behind * (0.012 + 0.05 * load) * bell(y - 0.8, 0.6) * Math.sin(column * 0.55 + phase);
+      y = view.ground - y * view.scale;
       if (column > first) {
-        if (heat !== previous) buckets[heat].moveTo(px, py);
-        buckets[heat].lineTo(x, y);
-        previous = heat;
+        const at = count * 4;
+        parts[at] = px;
+        parts[at + 1] = py;
+        parts[at + 2] = x;
+        parts[at + 3] = y;
+        kinds[count] = shade * HEAT_STEPS + heats[cell];
+        count += 1;
       }
       px = x;
       py = y;
     }
   };
-  const stroke = (target2d, buckets, alpha, width) => {
-    target2d.lineWidth = width;
-    buckets.forEach((path, heat) => {
-      target2d.strokeStyle = `rgba(${colors[heat]}, ${Math.min(1, alpha * (1 + heat * 0.07))})`;
-      target2d.stroke(path);
-    });
+  // Один росчерк на каждый цвет: соседние отрезки одной линии не разрываются
+  const stroke = (surface, colors, shade, width) => {
+    surface.lineWidth = width;
+    for (let heat = 0; heat < HEAT_STEPS; heat += 1) {
+      const kind = shade * HEAT_STEPS + heat;
+      let x = -1;
+      let y = -1;
+      let used = false;
+      for (let index = 0; index < count; index += 1) {
+        if (kinds[index] !== kind) continue;
+        const at = index * 4;
+        if (!used) surface.beginPath();
+        if (!used || parts[at] !== x || parts[at + 1] !== y) surface.moveTo(parts[at], parts[at + 1]);
+        x = parts[at + 2];
+        y = parts[at + 3];
+        surface.lineTo(x, y);
+        used = true;
+      }
+      if (!used) continue;
+      surface.strokeStyle = colors[heat];
+      surface.stroke();
+    }
   };
-  const emptyBuckets = () => colors.map(() => new Path2D());
 
   const drawCar = () => {
     const sheet = sheets.get(target.livery);
-    if (!sheet?.complete || !sheet.naturalWidth) return;
-    const row = sheet.naturalHeight / LAYERS.length;
+    if (!sheet) return;
+    const row = sheet.height / LAYERS.length;
     const width = CAR.length * view.scale;
     const height = CAR.height * view.scale;
     const top = view.ground + CAR.below * view.scale - height;
-    LAYERS.forEach((layer) => {
+    for (const layer of LAYERS) {
       back.save();
       if (layer.wing) {
         const x = view.left + layer.pivot[0] * view.scale;
@@ -336,36 +377,35 @@ function initTunnel({ find, panel, reducedMotion }) {
         back.rotate((-wings[layer.wing] * Math.PI) / 180);
         back.translate(-x, -y);
       }
-      back.drawImage(sheet, 0, layer.row * row, sheet.naturalWidth, row, view.left, top, width, height);
+      back.drawImage(sheet, 0, layer.row * row, sheet.width, row, view.left, top, width, height);
       back.restore();
-    });
+    }
   };
 
-  // Неподвижный слой: дорога, тонкие линии и машина. Перерисовывается только при смене настроек
   const drawStill = () => {
-    back.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
     back.clearRect(0, 0, view.width, view.height);
     back.fillStyle = 'rgba(255, 255, 255, 0.14)';
     back.fillRect(0, Math.round(view.ground), view.width, 1);
-    const buckets = emptyBuckets();
-    lines.forEach((line, row) => { if (line.trail && line.kind !== 'side') trace(row, 0, 1, buckets, 0); });
-    stroke(back, buckets, 0.2, 1);
+    count = 0;
+    for (let row = 0; row < lines.length; row += 1) {
+      if (lines[row].trail && lines[row].kind !== SIDE) trace(row, 0, 1, 0);
+    }
+    stroke(back, TRAIL, 0, 1);
     drawCar();
   };
 
   const draw = () => {
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(still, 0, 0);
-    context.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
-    const dim = emptyBuckets();
-    const bright = emptyBuckets();
-    lines.forEach((line, row) => {
+    front.clearRect(0, 0, view.width, view.height);
+    front.drawImage(still, 0, 0, view.width, view.height);
+    count = 0;
+    for (let row = 0; row < lines.length; row += 1) {
+      const line = lines[row];
       const head = ((line.phase + clock * line.speed) % 1) * (1 + line.length);
-      trace(row, head - line.length, head, line.bright && line.kind === 'over' ? bright : dim, clock);
-    });
-    stroke(context, dim, 0.3, 1);
-    stroke(context, bright, 0.72, 1.25);
+      trace(row, head - line.length, head, line.bright && line.kind === OVER ? 1 : 0);
+    }
+    stroke(front, DIM, 0, 1);
+    stroke(front, BRIGHT, 1, 1.25);
+    context.drawImage(ready, 0, 0);
   };
 
   const tick = (now) => {
@@ -379,15 +419,29 @@ function initTunnel({ find, panel, reducedMotion }) {
       const share = reducedMotion.matches ? 1 : 1 - Math.exp(-delta * 9);
       wings.rear += gapRear * share;
       wings.front += gapFront * share;
+      shaped = false;
+    }
+    if (!shaped) {
       shape();
+      shaped = true;
+      const starting = !painted && !moving;
+      painted = false;
+      // Первый запуск разбит на два кадра, чтобы не держать прокрутку
+      if (starting) {
+        request();
+        return;
+      }
+    }
+    if (!painted) {
       drawStill();
+      painted = true;
     }
     if (!paused) clock += delta;
     draw();
     if (moving || !paused) request();
   };
   function request() {
-    if (frame || !visible || document.hidden) return;
+    if (frame || !visible || document.hidden || !view.width) return;
     frame = requestAnimationFrame(tick);
   }
   const wake = () => {
@@ -395,44 +449,58 @@ function initTunnel({ find, panel, reducedMotion }) {
     request();
   };
 
-  const resize = () => {
-    const box = canvas.getBoundingClientRect();
-    if (!box.width || !box.height) return;
-    view.width = Math.round(box.width);
-    view.height = Math.round(box.height);
+  const resize = ([entry]) => {
+    const width = Math.round(entry.contentRect.width);
+    const height = Math.round(entry.contentRect.height);
+    if (!width || !height || (width === view.width && height === view.height)) return;
+    view.width = width;
+    view.height = height;
     view.ratio = Math.min(window.devicePixelRatio, 1.5);
-    const car = Math.min(view.width * 0.96, 1040);
+    const car = Math.min(width * 0.96, 1040);
     view.scale = car / CAR.length;
-    view.left = (view.width - car) * 0.4;
-    view.ground = view.height * 0.88;
-    for (const item of [canvas, still]) {
-      item.width = Math.round(view.width * view.ratio);
-      item.height = Math.round(view.height * view.ratio);
+    view.left = (width - car) * 0.4;
+    view.ground = height * 0.88;
+    for (const surface of [context, back, front]) {
+      surface.canvas.width = Math.round(width * view.ratio);
+      surface.canvas.height = Math.round(height * view.ratio);
     }
+    back.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
+    front.setTransform(view.ratio, 0, 0, view.ratio, 0, 0);
+    context.globalCompositeOperation = 'copy';
     // Контур кузова зависит только от размера сцены: три степени сглаживания
-    hull = [0.12, 0.42, 0.95].map((blur) => Array.from({ length: COLUMNS }, (_, column) => (
-      hullAt(((column / (COLUMNS - 1)) * view.width - view.left) / view.scale, blur))));
+    hull = [0.12, 0.42, 0.95].map((blur) => Float32Array.from({ length: COLUMNS }, (_, column) => (
+      hullAt(((column / (COLUMNS - 1)) * width - view.left) / view.scale, blur))));
     seed();
+    shaped = false;
+    if (!visible) return;
+    // Смена размера стирает холст, поэтому видимый кадр рисуется сразу
     shape();
     drawStill();
-    // Смена размера стирает холст, поэтому кадр рисуется сразу
     draw();
+    shaped = true;
+    painted = true;
   };
 
-  const loadSheet = (livery) => {
+  const loadSheet = async (livery) => {
     if (sheets.has(livery)) return;
-    const image = new Image();
-    sheets.set(livery, image);
-    image.onload = () => {
-      if (livery !== target.livery || !view.width) return;
-      drawStill();
-      draw();
-    };
-    image.src = `assets/img/tunnel-${livery}-${window.innerWidth < 768 ? 800 : 1600}.webp`;
+    sheets.set(livery, null);
+    try {
+      // createImageBitmap раскодирует картинку вне главного потока, прокрутка её не ждёт
+      const file = await fetch(`assets/img/tunnel-${livery}-${window.innerWidth < 768 ? 800 : 1600}.webp`);
+      if (!file.ok) throw new Error(file.statusText);
+      sheets.set(livery, await createImageBitmap(await file.blob()));
+    } catch {
+      // Без картинки остаются линии потока, при следующей смене настройки будет новая попытка
+      sheets.delete(livery);
+      return;
+    }
+    if (livery !== target.livery) return;
+    painted = false;
+    wake();
   };
 
   const update = (setup) => {
-    const repaint = setup.livery !== target.livery;
+    if (setup.livery !== target.livery) painted = false;
     target = setup;
     loadSheet(setup.livery);
     slider.value = setup.rear;
@@ -444,10 +512,6 @@ function initTunnel({ find, panel, reducedMotion }) {
       ? 'Past 20° the rear deck loads up. Orange marks where downforce grows.'
       : 'Up to 20° the air leaves the rear deck clean. Turn the wing further to load it.';
     if (note.textContent !== text) note.textContent = text;
-    if (repaint && view.width) {
-      drawStill();
-      draw();
-    }
     wake();
   };
 
@@ -458,18 +522,28 @@ function initTunnel({ find, panel, reducedMotion }) {
     showPause();
     wake();
   });
-  slider.addEventListener('input', () => panel.change({ rear: Number(slider.value) }));
 
   new ResizeObserver(resize).observe(canvas);
+  // Вне экрана цикл стоит. Запас в 10% экрана, чтобы первый кадр был готов заранее
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
-    if (visible) wake();
-  }).observe(canvas);
-  document.addEventListener('visibilitychange', wake);
+    if (visible) {
+      wake();
+      return;
+    }
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }, { rootMargin: '10% 0px' }).observe(canvas);
+  // Во вкладке на фоне цикл тоже стоит
+  document.addEventListener('visibilitychange', () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    wake();
+  });
   panel.onChange(update);
   showPause();
   update(target);
-  canvas.flowState = { lines: () => lines.length, heats: () => heats, wings, isPaused: () => paused };
+  canvas.flowState = { lines: () => lines.length, heats: () => heats, wings, clock: () => clock };
 }
 
 // ---------------------------------------------------------------------------
@@ -486,9 +560,11 @@ function initLap({ find, findAll, panel }, { track, lap }) {
   const status = find('[data-lap-status]', section);
   const splits = findAll('[data-sector]', section);
   let current = panel.setup();
+  let result = lap(current);
   let share = 0;
   let last = 0;
   let frame = 0;
+  let focused = false;
 
   const add = (name, attributes, text) => {
     const element = document.createElementNS('http://www.w3.org/2000/svg', name);
@@ -508,7 +584,7 @@ function initLap({ find, findAll, panel }, { track, lap }) {
     // Номер стоит снаружи поворота, на луче от центра дуги через вершину
     const [dx, dy] = [bend.apex[0] - bend.center[0], bend.apex[1] - bend.center[1]];
     const length = Math.hypot(dx, dy);
-    const reach = bend.radius + 27;
+    const reach = bend.radius + 38;
     add('text', {
       x: (bend.center[0] + (dx / length) * reach).toFixed(1),
       y: (bend.center[1] + (dy / length) * reach).toFixed(1),
@@ -520,17 +596,23 @@ function initLap({ find, findAll, panel }, { track, lap }) {
     const [x1, y1] = beside(place, -17);
     const [x2, y2] = beside(place, 17);
     add('line', { x1, y1, x2, y2, class: 'track__mark' });
-    const [x, y] = beside(place, number === 1 ? -36 : 40);
+    const [x, y] = beside(place, number === 1 ? -44 : 46);
     add('text', { x: x.toFixed(1), y: y.toFixed(1), class: 'track__sector' }, `S${number}`);
   });
   const car = add('g', { class: 'track__car' });
   car.innerHTML = '<circle r="20" class="track__halo"/><circle r="9"/>';
 
-  const place = (at) => {
-    const { x, y } = track.at(at);
+  // Точки трассы посчитаны заранее: в анимации остаётся только сдвиг через transform
+  const xs = new Float32Array(STEPS + 1);
+  const ys = new Float32Array(STEPS + 1);
+  for (let index = 0; index <= STEPS; index += 1) ({ x: xs[index], y: ys[index] } = track.at(index / STEPS));
+  const place = (step) => {
+    const index = Math.min(STEPS - 1, Math.floor(step));
+    const x = mix(xs[index], xs[index + 1], step - index);
+    const y = mix(ys[index], ys[index + 1], step - index);
     car.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
   };
-  // Доля пути, пройденная к моменту seconds
+  // Номер точки трассы, до которой машина доехала к моменту seconds
   const travelled = (times, seconds) => {
     let low = 0;
     let high = STEPS;
@@ -539,91 +621,81 @@ function initLap({ find, findAll, panel }, { track, lap }) {
       if (times[middle] <= seconds) low = middle;
       else high = middle;
     }
-    return (low + (seconds - times[low]) / (times[high] - times[low])) / STEPS;
+    return low + (seconds - times[low]) / (times[high] - times[low]);
   };
 
-  const show = () => {
-    const result = lap(current);
+  // Время и секторы: на ходу до текущего момента, на месте итоговые
+  const showTime = () => {
     const running = frame !== 0;
-    const seconds = result.time * share;
-    const gap = result.time - BASE_LAP;
-    time.textContent = formatLap(running ? seconds : result.time);
-    const same = current.rear === DEFAULT_SETUP.rear && current.front === DEFAULT_SETUP.front;
-    delta.textContent = same ? 'This is the base setup' : `${formatDelta(gap)} s against the base setup`;
-    delta.dataset.sign = same ? '' : gap > 0 ? 'plus' : 'minus';
+    const seconds = running ? result.time * share : result.time;
+    time.textContent = formatLap(seconds);
     let start = 0;
     splits.forEach((split, index) => {
       const end = start + result.sectors[index];
-      split.textContent = running && seconds < start ? '–' : (running ? Math.min(end, seconds) - start : end - start).toFixed(3);
+      const text = seconds < start ? '–' : (Math.min(end, seconds) - start).toFixed(3);
+      if (split.textContent !== text) split.textContent = text;
       split.parentElement.classList.toggle('is-active', running && seconds >= start && seconds < end);
       start = end;
     });
     place(running ? travelled(result.times, seconds) : 0);
-    return result;
+  };
+  const showSetup = () => {
+    result = lap(current);
+    const gap = result.time - BASE_LAP;
+    const same = current.rear === DEFAULT_SETUP.rear && current.front === DEFAULT_SETUP.front;
+    delta.textContent = same ? 'This is the base setup' : `${formatDelta(gap)} s against the base setup`;
+    delta.dataset.sign = same ? '' : gap > 0 ? 'plus' : 'minus';
+    showTime();
   };
 
-  const stop = () => {
-    cancelAnimationFrame(frame);
-    frame = 0;
-    share = 0;
-    button.textContent = 'Run lap';
-  };
   const tick = (now) => {
-    const result = lap(current);
     share += ((now - last) / 1000 / PLAY) * (BASE_LAP / result.time);
     last = now;
-    if (share >= 1) {
-      stop();
-      show();
-      status.textContent = `Lap time ${formatLap(result.time)}. ${delta.textContent}.`;
-      return;
-    }
-    frame = requestAnimationFrame(tick);
-    show();
+    frame = share < 1 ? requestAnimationFrame(tick) : 0;
+    showTime();
+    if (frame) return;
+    button.disabled = false;
+    button.textContent = 'Run lap';
+    // Отключённая кнопка теряет фокус, после круга он возвращается
+    if (focused && document.activeElement === document.body) button.focus({ preventScroll: true });
+    status.textContent = `Lap time ${formatLap(result.time)}. ${delta.textContent}.`;
   };
+  // На время круга кнопка отключена, второй круг поверх первого не запустить
   button.addEventListener('click', () => {
-    status.textContent = '';
-    if (frame) {
-      stop();
-      show();
-      return;
-    }
+    if (frame) return;
+    focused = document.activeElement === button;
+    button.disabled = true;
+    button.textContent = 'Lap running';
+    status.textContent = 'Lap started.';
+    share = 0;
     last = performance.now();
-    button.textContent = 'Stop lap';
     frame = requestAnimationFrame(tick);
-    show();
   });
   // Настройку можно менять и на ходу: круг досчитывается с новой скоростью
   panel.onChange((setup) => {
     current = setup;
-    show();
+    showSetup();
   });
-  show();
+  showSetup();
 }
 
 // ---------------------------------------------------------------------------
 // 07. Хронология
 // ---------------------------------------------------------------------------
 
-function initTimeline({ find, findAll, canAnimate, ScrollTrigger }) {
+function initTimeline({ find, findAll, reducedMotion }) {
+  if (reducedMotion.matches) return;
   const list = find('[data-timeline]');
-  const stages = findAll('li', list);
-  if (!canAnimate()) return;
   list.classList.add('is-live');
-  const write = (progress) => {
-    // Отметка загорается, когда до неё дошла линия
-    list.style.setProperty('--progress', progress);
-    stages.forEach((stage, index) => {
-      stage.classList.toggle('is-active', progress >= index / stages.length + 0.02);
-    });
-  };
-  ScrollTrigger.create({
-    trigger: list,
-    start: 'top 78%',
-    end: () => (list.offsetHeight > window.innerHeight * 0.6 ? 'bottom 62%' : 'bottom 45%'),
-    onUpdate: ({ progress }) => write(progress),
-    onRefresh: ({ progress }) => write(progress),
-  });
+  // Этап загорается один раз, когда на экране видно больше половины его высоты
+  const observer = new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add('is-active');
+      observer.unobserve(target);
+    }
+  }, { threshold: 0.6, rootMargin: '0px 0px -12% 0px' });
+  findAll('li', list).forEach((stage) => observer.observe(stage));
 }
 
 // ---------------------------------------------------------------------------
@@ -649,6 +721,7 @@ function initCompare({ find, findAll, panel, store, estimate, number }, { lap })
     front: [(item) => item.front, (v) => `${v}°`, (v) => `${formatDelta(v, 1)}°`],
   };
   const chosen = ['', ''];
+  let shown = '';
 
   const showCurrent = () => {
     const setup = panel.setup();
@@ -662,6 +735,10 @@ function initCompare({ find, findAll, panel, store, estimate, number }, { lap })
     const list = store.list();
     const setups = chosen.map((id) => (id === 'current' ? panel.setup() : list.find((item) => String(item.id) === id)));
     if (setups.some((item) => !item)) return;
+    // Строки пересчитываются, только если изменилась одна из двух выбранных настроек
+    const key = setups.map((item) => `${item.rear}/${item.front}`).join(' ');
+    if (key === shown) return;
+    shown = key;
     for (const [name, [read, write, difference]] of Object.entries(rows)) {
       const row = find(`[data-row="${name}"]`, table);
       // Разница считается от показанных чисел, иначе она расходилась бы с ними на единицу
@@ -738,7 +815,7 @@ function initCompare({ find, findAll, panel, store, estimate, number }, { lap })
 // 10. Подписка
 // ---------------------------------------------------------------------------
 
-function initPaddock({ find, isEmail }) {
+function initPaddock({ find, isEmail, keepInView }) {
   const form = find('[data-paddock]');
   const { email, sheet } = form.elements;
   const error = find('#paddock-email-error');
@@ -755,9 +832,11 @@ function initPaddock({ find, isEmail }) {
     email.setAttribute('aria-invalid', String(Boolean(message)));
     return !message;
   };
-  email.addEventListener('input', () => {
-    if (email.getAttribute('aria-invalid') === 'true') validate();
+  // Проверка при уходе с поля и при отправке. Пустое поле до отправки не ругается
+  email.addEventListener('blur', () => {
+    if (email.value.trim() || email.getAttribute('aria-invalid') === 'true') validate();
   });
+  keepInView(email);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     status.textContent = '';

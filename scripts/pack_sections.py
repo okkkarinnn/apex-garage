@@ -40,7 +40,7 @@ def main():
     for name in ("mount", "wheel"):
         stories[name] = Image.open(folder / f"story_{name}.png").convert("RGB")
     for name, image in stories.items():
-        for size in (480, 800, 1200):
+        for size in (400, 800, 1200):
             copy = image.resize((size, size * 2 // 3), Image.LANCZOS)
             copy.save(IMAGES / f"render_story_{name}-{size}.webp", quality=80, method=6)
             copy.save(IMAGES / f"render_story_{name}-{size}.avif", quality=58, speed=2)

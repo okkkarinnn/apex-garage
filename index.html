@@ -138,11 +138,11 @@
        которые она заменяет. app.js проверяет условия ещё раз и при необходимости снимает класс -->
   <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('is-sticky');</script>
   <!-- Стили ниже первого экрана не задерживают его показ -->
-  <link rel="preload" as="style" href="styles.css?v=4" onload="this.onload=null;this.rel='stylesheet'">
-  <noscript><link rel="stylesheet" href="styles.css?v=4"></noscript>
+  <link rel="preload" as="style" href="styles.css?v=5" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="styles.css?v=5"></noscript>
   <script src="vendor/gsap/gsap.min.js" defer></script>
   <script src="vendor/gsap/ScrollTrigger.min.js" defer></script>
-  <script type="module" src="app.js?v=4" onerror="document.documentElement.classList.remove('is-sticky')"></script>
+  <script type="module" src="app.js?v=5" onerror="document.documentElement.classList.remove('is-sticky')"></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -335,8 +335,8 @@
           <h2 id="tunnel-title" data-words>Air over the car</h2>
           <p>The wing angle you set in the configurator bends this flow.</p>
         </header>
-        <p class="note tunnel__caption">Wind tunnel (concept). Visualization, not CFD</p>
       </div>
+      <p class="container note tunnel__caption">Wind tunnel (concept). Visualization, not CFD</p>
       <canvas class="tunnel__flow" role="img" aria-label="Side view of the car in the wind tunnel" data-flow></canvas>
       <div class="container tunnel__controls">
         <div class="slider">
@@ -432,22 +432,22 @@
         <ul class="facts__list">
           <li class="fact">
             <picture>
-              <source type="image/avif" srcset="assets/img/render_story_mount-480.avif 480w, assets/img/render_story_mount-800.avif 800w, assets/img/render_story_mount-1200.avif 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw">
-              <img src="assets/img/render_story_mount-800.webp" srcset="assets/img/render_story_mount-480.webp 480w, assets/img/render_story_mount-800.webp 800w, assets/img/render_story_mount-1200.webp 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw" alt="Swan-neck mount holding the rear wing of the concept car" width="1200" height="800" loading="lazy">
+              <source type="image/avif" srcset="assets/img/render_story_mount-400.avif 400w, assets/img/render_story_mount-800.avif 800w, assets/img/render_story_mount-1200.avif 1200w" sizes="(max-width: 767px) calc(100vw - 40px), min(50vw, 640px)">
+              <img src="assets/img/render_story_mount-800.webp" srcset="assets/img/render_story_mount-400.webp 400w, assets/img/render_story_mount-800.webp 800w, assets/img/render_story_mount-1200.webp 1200w" sizes="(max-width: 767px) calc(100vw - 40px), min(50vw, 640px)" alt="Swan-neck mount holding the rear wing of the concept car" width="1200" height="800" loading="lazy">
             </picture>
             <h3>The rear wing mount was redesigned 11 times</h3>
           </li>
           <li class="fact">
             <picture>
-              <source type="image/avif" srcset="assets/img/render_story_livery-480.avif 480w, assets/img/render_story_livery-800.avif 800w, assets/img/render_story_livery-1200.avif 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw">
-              <img src="assets/img/render_story_livery-800.webp" srcset="assets/img/render_story_livery-480.webp 480w, assets/img/render_story_livery-800.webp 800w, assets/img/render_story_livery-1200.webp 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw" alt="Concept car from the side, lit six different ways in six vertical strips" width="1200" height="800" loading="lazy">
+              <source type="image/avif" srcset="assets/img/render_story_livery-400.avif 400w, assets/img/render_story_livery-800.avif 800w, assets/img/render_story_livery-1200.avif 1200w" sizes="(max-width: 767px) calc(100vw - 40px), min(50vw, 640px)">
+              <img src="assets/img/render_story_livery-800.webp" srcset="assets/img/render_story_livery-400.webp 400w, assets/img/render_story_livery-800.webp 800w, assets/img/render_story_livery-1200.webp 1200w" sizes="(max-width: 767px) calc(100vw - 40px), min(50vw, 640px)" alt="Concept car from the side, lit six different ways in six vertical strips" width="1200" height="800" loading="lazy">
             </picture>
             <h3>The livery was tested in six light conditions</h3>
           </li>
           <li class="fact">
             <picture>
-              <source type="image/avif" srcset="assets/img/render_story_wheel-480.avif 480w, assets/img/render_story_wheel-800.avif 800w, assets/img/render_story_wheel-1200.avif 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw">
-              <img src="assets/img/render_story_wheel-800.webp" srcset="assets/img/render_story_wheel-480.webp 480w, assets/img/render_story_wheel-800.webp 800w, assets/img/render_story_wheel-1200.webp 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw" alt="Carbon steering wheel with nine buttons seen from the driver's seat" width="1200" height="800" loading="lazy">
+              <source type="image/avif" srcset="assets/img/render_story_wheel-400.avif 400w, assets/img/render_story_wheel-800.avif 800w, assets/img/render_story_wheel-1200.avif 1200w" sizes="(max-width: 767px) calc(100vw - 40px), min(50vw, 640px)">
+              <img src="assets/img/render_story_wheel-800.webp" srcset="assets/img/render_story_wheel-400.webp 400w, assets/img/render_story_wheel-800.webp 800w, assets/img/render_story_wheel-1200.webp 1200w" sizes="(max-width: 767px) calc(100vw - 40px), min(50vw, 640px)" alt="Carbon steering wheel with nine buttons seen from the driver's seat" width="1200" height="800" loading="lazy">
             </picture>
             <h3>The steering wheel has nine buttons, chosen by a fictional race engineer</h3>
           </li>
