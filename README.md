@@ -56,17 +56,34 @@ GitHub Pages и браузеры хранят файлы в кеше. После
 
 | Файл | Где стоит номер |
 | --- | --- |
-| `styles.css?v=3`, `app.js?v=3` | `index.html` |
+| `styles.css?v=4`, `app.js?v=4` | `index.html` |
 | `hero.mp4?v=2`, `hero-mobile.mp4?v=2`, `hero-poster-mobile.*?v=2` | `index.html` |
-| `viewer.js?v=3` | `app.js` |
+| `viewer.js?v=3`, `sections.js?v=1` | `app.js` |
 | `concept-web.glb?v=1`, `studio.png?v=1`, `three.bundle.min.js?v=2` | `viewer.js` |
 
-После правки `viewer.js` поднимите и номер `app.js`: ссылка на него лежит внутри.
+После правки `viewer.js` или `sections.js` поднимите и номер `app.js`: ссылка на него лежит внутри.
+
+## Блоки после конфигуратора
+
+Код блоков 05–10 лежит в `sections.js` и загружается, когда посетитель подходит к ним. Аэротруба,
+время круга и сравнение берут углы крыльев из конфигуратора. Формула прижимной силы и скорости
+одна на весь сайт: `estimate` в `app.js`. Модель круга: `createLapModel` в `sections.js`.
+Сохранённые настройки (до шести) хранит `localStorage`, ключ `apex-garage-setups`.
 
 ## Пересборка ассетов
 
 Если `blender` нет в PATH, укажите полный путь к исполняемому файлу. Для версии из Steam это
 `<библиотека Steam>/steamapps/common/Blender/blender.exe`.
+
+### Блоки после конфигуратора
+
+```bash
+blender -b --factory-startup -P scripts/render_sections.py -- --out <папка>
+python scripts/pack_sections.py <папка>
+```
+
+Получаются слои машины для аэротрубы (`tunnel-*`) и фото трёх карточек (`render_story_*`).
+Вторая команда печатает контур машины `HULL`: при смене модели перенесите его в `sections.js`.
 
 ### Модель
 

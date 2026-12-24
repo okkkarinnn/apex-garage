@@ -70,6 +70,9 @@
     h1, h2 { font-family: var(--display); font-weight: 800; font-stretch: 122%; letter-spacing: -0.02em; line-height: 1.04; text-wrap: balance; }
     h2 { font-size: clamp(32px, 4.4vw, 64px); }
     h3 { font-family: var(--display); font-weight: 700; font-stretch: 108%; letter-spacing: -0.02em; line-height: 1.15; }
+    /* Пока styles.css не загружен, разделы ниже первого экрана не раскладываются и не тянут картинки.
+       Обратное правило стоит в начале styles.css */
+    :where(main > :not(.hero)) { content-visibility: hidden; min-height: 100vh; }
     .container { width: 100%; max-width: calc(var(--container) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
 
     /* Маска для появления слов; запас снизу нужен выносным элементам букв */
@@ -131,12 +134,15 @@
       .hero__video { display: none; }
     }
   </style>
+  <!-- Закреплённая сцена нужна до запуска app.js, иначе браузер успевает загрузить рендеры глав,
+       которые она заменяет. app.js проверяет условия ещё раз и при необходимости снимает класс -->
+  <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('is-sticky');</script>
   <!-- Стили ниже первого экрана не задерживают его показ -->
-  <link rel="preload" as="style" href="styles.css?v=3" onload="this.onload=null;this.rel='stylesheet'">
-  <noscript><link rel="stylesheet" href="styles.css?v=3"></noscript>
+  <link rel="preload" as="style" href="styles.css?v=4" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="styles.css?v=4"></noscript>
   <script src="vendor/gsap/gsap.min.js" defer></script>
   <script src="vendor/gsap/ScrollTrigger.min.js" defer></script>
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=4" onerror="document.documentElement.classList.remove('is-sticky')"></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -246,6 +252,7 @@
         <section class="config" id="configurator" aria-labelledby="config-title">
           <div class="container config__inner">
             <div class="config__head">
+              <p class="chapter__number">04</p>
               <h2 id="config-title" data-words>Set it up</h2>
               <p>Drag the car sideways to turn it.</p>
             </div>
@@ -310,7 +317,8 @@
               </div>
 
               <div class="panel__actions">
-                <button class="button" type="button" data-copy>Copy setup link</button>
+                <button class="button" type="button" data-save>Save setup</button>
+                <button class="button button--quiet" type="button" data-copy>Copy setup link</button>
                 <p class="panel__status" role="status" data-copy-status></p>
               </div>
             </form>
@@ -319,7 +327,221 @@
       </div>
     </div>
 
-    <!-- 5. Цифры -->
+    <!-- 05. Аэротруба: поток связан с углом заднего крыла -->
+    <section class="entry tunnel" id="tunnel" aria-labelledby="tunnel-title">
+      <div class="container">
+        <header class="entry__head">
+          <p class="chapter__number">05</p>
+          <h2 id="tunnel-title" data-words>Air over the car</h2>
+          <p>The wing angle you set in the configurator bends this flow.</p>
+        </header>
+        <p class="note tunnel__caption">Wind tunnel (concept). Visualization, not CFD</p>
+      </div>
+      <canvas class="tunnel__flow" role="img" aria-label="Side view of the car in the wind tunnel" data-flow></canvas>
+      <div class="container tunnel__controls">
+        <div class="slider">
+          <div class="slider__head">
+            <label for="tunnel-rear">Rear wing</label>
+            <output for="tunnel-rear" data-tunnel-value>12°</output>
+          </div>
+          <input id="tunnel-rear" type="range" min="0" max="35" step="1" value="12" aria-label="Rear wing angle in degrees, same setting as in the configurator" data-tunnel-rear>
+          <div class="slider__scale" aria-hidden="true" data-scale="0,35"></div>
+        </div>
+        <p class="tunnel__note" role="status" data-tunnel-note>Up to 20° the air leaves the rear deck clean. Turn the wing further to load it.</p>
+        <button class="button button--quiet" type="button" data-flow-toggle>Pause airflow</button>
+      </div>
+    </section>
+
+    <!-- 06. Трасса и круг: время зависит от настройки -->
+    <section class="entry lap" id="lap" aria-labelledby="lap-title">
+      <div class="container">
+        <header class="entry__head">
+          <p class="chapter__number">06</p>
+          <h2 id="lap-title" data-words>APEX Circuit</h2>
+          <p>Twelve corners, 5.3 km. More wing helps in the corners and costs speed on the straights.</p>
+        </header>
+        <div class="lap__grid">
+          <svg class="track" viewBox="0 0 1000 560" role="img" aria-label="Map of the fictional APEX Circuit with 12 corners and three sectors" data-track></svg>
+          <div class="lap__result">
+            <p class="readout__label">Lap time with your setup</p>
+            <p class="lap__time" data-lap-time>1:24.318</p>
+            <p class="lap__delta" data-lap-delta>This is the base setup</p>
+            <dl class="lap__sectors">
+              <div><dt>S1</dt><dd data-sector>29.693</dd></div>
+              <div><dt>S2</dt><dd data-sector>28.727</dd></div>
+              <div><dt>S3</dt><dd data-sector>25.898</dd></div>
+            </dl>
+            <button class="button" type="button" data-run>Run lap</button>
+            <p class="visually-hidden" role="status" data-lap-status></p>
+          </div>
+        </div>
+        <p class="note">Lap time is a concept estimate, not telemetry.</p>
+      </div>
+    </section>
+
+    <!-- 07. Хронология -->
+    <section class="entry timeline" id="timeline" aria-labelledby="timeline-title">
+      <div class="container">
+        <header class="entry__head">
+          <p class="chapter__number">07</p>
+          <h2 id="timeline-title" data-words>From sketch to reveal</h2>
+          <p>Notes from the race engineer's notebook.</p>
+        </header>
+        <ol class="stages" data-timeline>
+          <li class="stage">
+            <p class="stage__date">Q1 2026</p>
+            <h3>First sketches</h3>
+            <p class="stage__note">One pencil line.<br>We kept the line.</p>
+          </li>
+          <li class="stage">
+            <p class="stage__date">Q2 2026</p>
+            <h3>Wind tunnel</h3>
+            <p class="stage__note">The model shook.<br>We blamed the fan.</p>
+          </li>
+          <li class="stage">
+            <p class="stage__date">Q3 2026</p>
+            <h3>Monocoque design</h3>
+            <p class="stage__note">Narrower every Friday.<br>Then the seat got stuck.</p>
+          </li>
+          <li class="stage">
+            <p class="stage__date">Q4 2026</p>
+            <h3>First assembly</h3>
+            <p class="stage__note">One bolt left over.<br>It lives on my desk.</p>
+          </li>
+          <li class="stage">
+            <p class="stage__date">Q1 2027</p>
+            <h3>First rig test</h3>
+            <p class="stage__note">Six hours, no drama.<br>Nobody said it aloud.</p>
+          </li>
+          <li class="stage">
+            <p class="stage__date">2028</p>
+            <h3>Public reveal</h3>
+            <p class="stage__note">The covers come off.<br>I have a list of fixes.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 08. Три истории -->
+    <section class="entry facts" id="making" aria-labelledby="making-title">
+      <div class="container">
+        <header class="entry__head">
+          <p class="chapter__number">08</p>
+          <h2 id="making-title" data-words>What it took</h2>
+        </header>
+        <ul class="facts__list">
+          <li class="fact">
+            <picture>
+              <source type="image/avif" srcset="assets/img/render_story_mount-480.avif 480w, assets/img/render_story_mount-800.avif 800w, assets/img/render_story_mount-1200.avif 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw">
+              <img src="assets/img/render_story_mount-800.webp" srcset="assets/img/render_story_mount-480.webp 480w, assets/img/render_story_mount-800.webp 800w, assets/img/render_story_mount-1200.webp 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw" alt="Swan-neck mount holding the rear wing of the concept car" width="1200" height="800" loading="lazy">
+            </picture>
+            <h3>The rear wing mount was redesigned 11 times</h3>
+          </li>
+          <li class="fact">
+            <picture>
+              <source type="image/avif" srcset="assets/img/render_story_livery-480.avif 480w, assets/img/render_story_livery-800.avif 800w, assets/img/render_story_livery-1200.avif 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw">
+              <img src="assets/img/render_story_livery-800.webp" srcset="assets/img/render_story_livery-480.webp 480w, assets/img/render_story_livery-800.webp 800w, assets/img/render_story_livery-1200.webp 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw" alt="Concept car from the side, lit six different ways in six vertical strips" width="1200" height="800" loading="lazy">
+            </picture>
+            <h3>The livery was tested in six light conditions</h3>
+          </li>
+          <li class="fact">
+            <picture>
+              <source type="image/avif" srcset="assets/img/render_story_wheel-480.avif 480w, assets/img/render_story_wheel-800.avif 800w, assets/img/render_story_wheel-1200.avif 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw">
+              <img src="assets/img/render_story_wheel-800.webp" srcset="assets/img/render_story_wheel-480.webp 480w, assets/img/render_story_wheel-800.webp 800w, assets/img/render_story_wheel-1200.webp 1200w" sizes="(max-width: 899px) calc(100vw - 40px), 50vw" alt="Carbon steering wheel with nine buttons seen from the driver's seat" width="1200" height="800" loading="lazy">
+            </picture>
+            <h3>The steering wheel has nine buttons, chosen by a fictional race engineer</h3>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 09. Сравнение сохранённых настроек -->
+    <section class="entry compare" id="compare" aria-labelledby="compare-title">
+      <div class="container">
+        <header class="entry__head">
+          <p class="chapter__number">09</p>
+          <h2 id="compare-title" data-words>Compare setups</h2>
+        </header>
+        <div class="compare__current">
+          <h3>Current setup</h3>
+          <dl>
+            <div><dt>Downforce</dt><dd data-current="downforce">1,674 kg</dd></div>
+            <div><dt>Straight line</dt><dd data-current="speed">337 km/h</dd></div>
+            <div><dt>Lap time</dt><dd data-current="lap">1:24.318</dd></div>
+            <div><dt>Rear wing</dt><dd data-current="rear">12°</dd></div>
+            <div><dt>Front wing</dt><dd data-current="front">0°</dd></div>
+          </dl>
+          <button class="button button--quiet" type="button" data-compare-save>Save this setup</button>
+        </div>
+        <p class="visually-hidden" role="status" data-compare-status></p>
+        <p class="compare__hint" data-compare-hint>Save two setups in the <a href="#configurator">configurator</a> to compare</p>
+        <table class="compare__table" data-compare-table hidden>
+          <caption class="visually-hidden">Two setups side by side. Differences are shown for Setup B against Setup A.</caption>
+          <thead>
+            <tr>
+              <td></td>
+              <th scope="col"><label for="setup-a">Setup A</label><select id="setup-a" aria-label="Choose Setup A" data-compare-select></select></th>
+              <th scope="col"><label for="setup-b">Setup B</label><select id="setup-b" aria-label="Choose Setup B" data-compare-select></select></th>
+            </tr>
+          </thead>
+          <tbody>
+              <tr data-row="downforce">
+                <th scope="row">Downforce</th>
+                <td></td>
+                <td></td>
+              </tr>
+              <tr data-row="speed">
+                <th scope="row">Straight-line estimate</th>
+                <td></td>
+                <td></td>
+              </tr>
+              <tr data-row="lap">
+                <th scope="row">Lap time</th>
+                <td></td>
+                <td></td>
+              </tr>
+              <tr data-row="rear">
+                <th scope="row">Rear wing angle</th>
+                <td></td>
+                <td></td>
+              </tr>
+              <tr data-row="front">
+                <th scope="row">Front wing angle</th>
+                <td></td>
+                <td></td>
+              </tr>
+          </tbody>
+        </table>
+        <ul class="compare__saved" aria-label="Saved setups" data-saved hidden></ul>
+      </div>
+    </section>
+
+    <!-- 10. Подписка -->
+    <section class="entry paddock" id="paddock" aria-labelledby="paddock-title">
+      <div class="container paddock__grid">
+        <header class="entry__head">
+          <p class="chapter__number">10</p>
+          <h2 id="paddock-title" data-words>Get the paddock pass</h2>
+          <p>Build notes and setup ideas from the garage.</p>
+        </header>
+        <form class="form" action="mailto:paddock@apexgarage.example" method="post" enctype="text/plain" data-paddock>
+          <div class="field">
+            <label for="paddock-email">Email</label>
+            <input id="paddock-email" name="email" type="email" autocomplete="email" required aria-describedby="paddock-email-error">
+            <p class="field__error" id="paddock-email-error" hidden></p>
+          </div>
+          <label class="check">
+            <input type="checkbox" name="sheet" value="yes">
+            <span>Send me the spec sheet</span>
+          </label>
+          <button class="button" type="submit">Join the list</button>
+          <p class="form__status" role="status" data-paddock-status></p>
+          <p class="note">Fictional team. We will not send real emails.</p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Цифры -->
     <section class="section numbers" id="numbers" aria-labelledby="numbers-title">
       <div class="container">
         <h2 class="section__title" id="numbers-title" data-words>The numbers we drew it to</h2>
@@ -359,7 +581,7 @@
       </div>
     </section>
 
-    <!-- 6. Галерея -->
+    <!-- Галерея -->
     <section class="section gallery" id="gallery" aria-labelledby="gallery-title">
       <div class="container">
         <h2 class="section__title" id="gallery-title" data-words>In the studio</h2>
@@ -395,7 +617,7 @@
       </div>
     </section>
 
-    <!-- 7. Команда -->
+    <!-- Команда -->
     <section class="section team" id="team" aria-labelledby="team-title">
       <div class="container">
         <h2 class="section__title" id="team-title" data-words>Three roles, one car</h2>
@@ -419,7 +641,7 @@
       </div>
     </section>
 
-    <!-- 8. Партнёры -->
+    <!-- Партнёры -->
     <section class="section partners" id="partners" aria-labelledby="partners-title">
       <div class="container partners__grid">
         <div class="partners__intro">
@@ -499,7 +721,7 @@
     </section>
   </main>
 
-  <!-- 9. Футер -->
+  <!-- Футер -->
   <footer class="footer">
     <div class="container">
       <p class="footer__logo"><span>APEX/GARAGE</span></p>

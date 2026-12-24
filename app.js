@@ -195,7 +195,54 @@ function estimate(rear, front) {
   return { downforce, speed: 352 * Math.cbrt(0.90 / drag) };
 }
 
-function initPanel() {
+// Сохранённые настройки. Если браузер не даёт localStorage, они живут до закрытия страницы
+function createStore() {
+  const KEY = 'apex-garage-setups';
+  const LIMIT = 6;
+  const listeners = [];
+  const isSetup = (item) => Number.isInteger(item?.id) && LIVERY_NAMES.includes(item.livery)
+    && item.rear >= 0 && item.rear <= 35 && item.front >= -5 && item.front <= 5;
+  const read = () => {
+    try {
+      const data = JSON.parse(window.localStorage.getItem(KEY) ?? '[]');
+      return Array.isArray(data) ? data.filter(isSetup).slice(0, LIMIT) : [];
+    } catch {
+      return [];
+    }
+  };
+  let items = read();
+  const write = (next) => {
+    items = next;
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(items));
+    } catch {
+      // Хранилище закрыто или переполнено: список остаётся в памяти
+    }
+    listeners.forEach((listener) => listener());
+  };
+  // Вторая вкладка могла изменить список
+  window.addEventListener('storage', (event) => {
+    if (event.key !== KEY && event.key !== null) return;
+    items = read();
+    listeners.forEach((listener) => listener());
+  });
+  return {
+    list: () => items,
+    // Возвращает фразу для строки статуса
+    save({ livery, rear, front }) {
+      const same = items.find((item) => item.livery === livery && item.rear === rear && item.front === front);
+      if (same) return `Already saved as Setup ${same.id}.`;
+      if (items.length >= LIMIT) return 'Six setups are saved. Remove one in section 09 first.';
+      const id = Math.max(0, ...items.map((item) => item.id)) + 1;
+      write([...items, { id, livery, rear, front }]);
+      return items.length < 2 ? `Saved as Setup ${id}. Save one more to compare.` : `Saved as Setup ${id}. Compare it in section 09.`;
+    },
+    remove: (id) => write(items.filter((item) => item.id !== id)),
+    onChange: (listener) => listeners.push(listener),
+  };
+}
+
+function initPanel(store) {
   const panel = find('[data-panel]');
   const rear = find('[data-rear]');
   const front = find('[data-front]');
@@ -280,6 +327,9 @@ function initPanel() {
     }
   });
 
+  // Сохранённые настройки сравнивает блок 09
+  find('[data-save]').addEventListener('click', () => { copyStatus.textContent = store.save(setup()); });
+
   const scrollToConfigurator = () => find('#configurator').scrollIntoView({ behavior: 'instant' });
   const saved = readSetup();
   apply(saved ?? {});
@@ -294,7 +344,15 @@ function initPanel() {
     scrollToConfigurator();
   });
 
-  return { setup, onChange: (listener) => listeners.push(listener) };
+  // Ползунок в аэротрубе меняет ту же настройку, что и ползунок конфигуратора
+  const change = (next) => {
+    if (next.rear !== undefined) rear.value = next.rear;
+    if (next.front !== undefined) front.value = next.front;
+    copyStatus.textContent = '';
+    update();
+  };
+
+  return { setup, change, onChange: (listener) => listeners.push(listener) };
 }
 
 // ---------------------------------------------------------------------------
@@ -625,6 +683,8 @@ function initLightbox() {
 // Форма для партнёров
 // ---------------------------------------------------------------------------
 
+const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
+
 function initForm() {
   const form = find('[data-form]');
   const status = find('[data-form-status]');
@@ -644,7 +704,7 @@ function initForm() {
     const value = field.value.trim();
     let message = '';
     if (!value) message = emptyMessages[field.name];
-    else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) {
+    else if (field.type === 'email' && !isEmail(value)) {
       message = 'Enter a full email address, like name@company.com.';
     }
     const error = document.getElementById(`${field.id}-error`);
@@ -743,10 +803,27 @@ function initRotation() {
   });
 }
 
+/* ---------- Блоки после конфигуратора ---------- */
+
+// Код блоков загружается, когда до первого из них остаётся полтора экрана
+function loadSections(panel, store) {
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    import('./sections.js?v=1').then(({ initSections }) => initSections({
+      find, findAll, number, estimate, isEmail, canAnimate, reducedMotion, ScrollTrigger, panel, store,
+    })).catch((error) => console.warn('Sections are unavailable:', error));
+  }, { rootMargin: '150% 0px' });
+  findAll('.entry').forEach((section) => observer.observe(section));
+}
+
 initHeader();
 initHeroVideo();
-initJourney(initPanel());
+const store = createStore();
+const panel = initPanel(store);
+initJourney(panel);
 initRotation();
+loadSections(panel, store);
 initText();
 initLightbox();
 initForm();
